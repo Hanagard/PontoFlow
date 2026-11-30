@@ -25,7 +25,7 @@ class CompanyUpdate(BaseModel):
 class PlanIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     min_employees: int = Field(ge=0)
-    max_employees: int | None = Field(default=None, ge=1)
+    max_employees: int | None = Field(default=None, ge=0)
     monthly_price: Decimal = Field(ge=0, le=1000000, max_digits=10, decimal_places=2)
     active: bool = True
 
@@ -56,7 +56,7 @@ async def overview(user: UserContext = Depends(SUPER_ADMIN)):
 
 @router.get("/companies")
 async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER_ADMIN)):
-    query = {}
+    query: dict = {}
     if q:
         query["$or"] = [
             {"name": {"$regex": q, "$options": "i"}},
@@ -90,6 +90,8 @@ async def update_company(company_id: str, payload: CompanyUpdate, request: Reque
         raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     changes = payload.model_dump(exclude_unset=True)
     plan_id = changes.get("plan_id")
+    if "plan_id" in changes and not plan_id:
+        changes["plan_id"] = None
     if plan_id and not await db.saas_plans.find_one({"id": plan_id}):
         raise HTTPException(status_code=400, detail="Plano não encontrado.")
     changes["updated_at"] = now_utc()
