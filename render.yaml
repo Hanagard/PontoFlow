@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: pontoflow
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DB_NAME
+        value: pontoflow
+      - key: MONGO_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+
