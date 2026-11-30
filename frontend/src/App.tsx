@@ -17,7 +17,6 @@ import Auditoria from "@/pages/Auditoria";
 import BancoHoras from "@/pages/BancoHoras";
 import Calendario from "@/pages/Calendario";
 import Alertas from "@/pages/Alertas";
-import Empresa from "@/pages/Empresa";
 import Apresentacao from "@/pages/Apresentacao";
 import CadastroEmpresa from "@/pages/CadastroEmpresa";
 import Orcamento from "@/pages/Orcamento";
@@ -78,7 +77,6 @@ export default function App() {
         <Route path="/auditoria" element={<Protected allow={MANAGERS}><Auditoria /></Protected>} />
         <Route path="/jornadas" element={<Protected allow={ADMINS}><Jornadas /></Protected>} />
         <Route path="/calendario" element={<Protected allow={ADMINS}><Calendario /></Protected>} />
-        <Route path="/empresa" element={<Protected allow={ADMINS}><Empresa /></Protected>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
