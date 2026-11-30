@@ -16,6 +16,8 @@ Plataforma web responsiva de controle de jornada e registro de ponto, multiempre
 
 **Super admin** — tudo do admin, mais a criação de outros super administradores.
 
+**Página pública** — apresentação do Ponto Flow, cadastro de empresas e solicitação de orçamento por quantidade de funcionários; pedidos ficam disponíveis na central SaaS.
+
 ## Garantias do sistema
 
 | Regra | Onde é imposta |
@@ -24,7 +26,7 @@ Plataforma web responsiva de controle de jornada e registro de ponto, multiempre
 | Sequência de registros válida (sem Entrada→Entrada) | `backend/lib/calc.py::next_allowed_type` + `routers/records.py` |
 | Isolamento entre empresas | `backend/lib/tenancy.py` — `company_id` vem sempre da sessão |
 | Autorização por perfil | `backend/lib/security.py::require_roles` (o guard do React é só navegação) |
-| Ponto só muda com aprovação, guardando o valor anterior | `routers/adjustments.py` + auditoria |
+| Marcações originais são preservadas; ajustes aprovados formam a visão tratada | `lib/effective_records.py` + `routers/adjustments.py` + auditoria |
 | Trilha de auditoria append-only | `backend/lib/audit.py` — não existe rota de update/delete |
 | Senha só como hash bcrypt, sessão em cookie httpOnly | `backend/lib/security.py` |
 
@@ -65,6 +67,7 @@ cd frontend && yarn lint
 | [`docs/SECURITY.md`](docs/SECURITY.md) | autenticação, autorização, LGPD, pendências de produção |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | ambientes, variáveis, build, backup |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | fases entregues e próximas (banco de horas, GPS, escalas, SaaS) |
+| [`docs/REP-P_READINESS.md`](docs/REP-P_READINESS.md) | lacunas técnicas e dependências externas antes de declarar conformidade REP-P |
 | [`memory/SPEC.md`](memory/SPEC.md) | especificação viva do app |
 
 ## Estrutura
@@ -88,3 +91,4 @@ docs/                  documentação técnica
 ## Não implementado por decisão
 
 Localização obrigatória, geofence, selfie, QR Code e biometria **não** estão ativos. Os campos de GPS já existem em `time_records`, mas ativar a coleta exige antes a arquitetura de consentimento, retenção e controle de acesso prevista na LGPD (ver `docs/SECURITY.md` e `docs/ROADMAP.md`). O registro offline também está ausente de propósito: sem estratégia de sincronização auditável, não deve existir.
+
