@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Users, Tags, Search, Plus, Pencil, ShieldCheck, BriefcaseBusiness } from "lucide-react";
+import { Building2, Users, Tags, Search, Plus, Pencil, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
-import type { Me } from "@/lib/types";
 import AppShell from "@/components/layout/AppShell";
 import KpiCard from "@/components/KpiCard";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,7 @@ const blankPlan = { name: "", min_employees: "0", max_employees: "10", monthly_p
 
 export default function PainelSaaS() {
   const cache = useQueryClient();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(window.location.hash === "#employees" ? "employees" : window.location.hash === "#plans" ? "plans" : "overview");
   const [search, setSearch] = useState("");
   const [companyOpen, setCompanyOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
@@ -47,7 +46,7 @@ export default function PainelSaaS() {
     mutationFn: () => editingCompany
       ? apiPatch<Company>(`/saas/companies/${editingCompany.id}`, companyForm)
       : apiPost<Company>("/saas/companies", companyForm),
-    onSuccess: () => { toast.success(editingCompany ? "Empresa atualizada." : "Empresa cadastrada."); setCompanyOpen(false); cache.invalidateQueries({ queryKey: ["saas"] }); },
+    onSuccess: () => { toast.success(editingCompany ? "Empresa atualizada." : "Empresa cadastrada."); setCompanyOpen(false); cache.invalidateQueries({ queryKey: ["saas"] }); cache.invalidateQueries({ queryKey: ["saas-overview"] }); },
     onError: (e) => toast.error(errorMessage(e, "Não foi possível salvar a empresa.")),
   });
   const companyStatus = useMutation({
@@ -69,7 +68,6 @@ export default function PainelSaaS() {
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  const companiesById = useMemo(() => new Map((companies.data ?? []).map((c) => [c.id, c.name])), [companies.data]);
   const openCompany = (company?: Company) => { setEditingCompany(company ?? null); setCompanyForm(company ? { name: company.name, cnpj: company.cnpj ?? "", timezone: company.timezone } : blankCompany); setCompanyOpen(true); };
   const openPlan = (plan?: Plan) => { setEditingPlan(plan ?? null); setPlanForm(plan ? { name: plan.name, min_employees: String(plan.min_employees), max_employees: plan.max_employees === null ? "" : String(plan.max_employees), monthly_price: String(plan.monthly_price), active: plan.active } : blankPlan); setPlanOpen(true); };
 
@@ -95,7 +93,7 @@ export default function PainelSaaS() {
             <TabsTrigger value="employees"><Users className="size-4" /> Funcionários</TabsTrigger>
             <TabsTrigger value="plans"><Tags className="size-4" /> Planos</TabsTrigger>
           </TabsList>
-          <TabsContent value="overview" className="mt-4 space-y-4">
+          <TabsContent value="overview" id="companies" className="mt-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="text-lg font-bold">Empresas cadastradas</h3><p className="text-sm text-muted-foreground">Visão consolidada de cada cliente do Ponto Flow.</p></div>
               <div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar empresa" value={search} onChange={(e) => setSearch(e.target.value)} /></div><Button onClick={() => openCompany()}><Plus /> Nova empresa</Button></div>
@@ -107,14 +105,14 @@ export default function PainelSaaS() {
             )}
           </TabsContent>
 
-          <TabsContent value="employees" className="mt-4 space-y-4">
+          <TabsContent value="employees" id="employees" className="mt-4 space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-lg font-bold">Funcionários</h3><p className="text-sm text-muted-foreground">Registros consolidados por empresa. CPF sempre mascarado.</p></div><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar funcionário" value={search} onChange={(e) => setSearch(e.target.value)} /></div></div>
             {employees.isLoading ? <LoadingBlock label="Carregando funcionários…" /> : employees.isError ? <ErrorBlock label="Não foi possível carregar os funcionários." /> : !employees.data?.length ? <EmptyBlock label="Nenhum funcionário cadastrado" /> : (
               <Card className="p-0"><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>Funcionário</TableHead><TableHead>Empresa</TableHead><TableHead>Matrícula</TableHead><TableHead>Cargo / departamento</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{employees.data.map((e) => <TableRow key={e.id}><TableCell><div className="font-semibold">{e.name}</div><div className="text-xs text-muted-foreground">{e.cpf_masked} · {e.email || "Sem e-mail"}</div></TableCell><TableCell>{e.company_name}</TableCell><TableCell className="font-mono">{e.matricula}</TableCell><TableCell>{[e.cargo, e.department].filter(Boolean).join(" · ") || "—"}</TableCell><TableCell><Badge variant={e.status === "ativo" ? "secondary" : "outline"}>{e.status}</Badge></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
             )}
           </TabsContent>
 
-          <TabsContent value="plans" className="mt-4 space-y-4">
+          <TabsContent value="plans" id="plans" className="mt-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">Planos e faixas</h3><p className="text-sm text-muted-foreground">Defina quantos funcionários cada plano atende e o valor mensal.</p></div><Button onClick={() => openPlan()}><Plus /> Novo plano</Button></div>
             {plans.isLoading ? <LoadingBlock label="Carregando planos…" /> : plans.isError ? <ErrorBlock label="Não foi possível carregar os planos." /> : !plans.data?.length ? <EmptyBlock label="Nenhum plano definido" hint="Comece pela faixa de 0 a 10 funcionários e configure o preço mensal." /> : (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.data.map((plan) => <Card key={plan.id} className="overflow-hidden"><div className="h-1 bg-gradient-to-r from-emerald-500 to-sky-400" /><CardHeader className="flex-row items-start justify-between"><div><CardTitle>{plan.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{plan.min_employees}–{plan.max_employees ?? "∞"} funcionários</p></div><Button variant="ghost" size="icon" onClick={() => openPlan(plan)} aria-label={`Editar ${plan.name}`}><Pencil /></Button></CardHeader><CardContent><p className="font-mono text-3xl font-bold">{money(plan.monthly_price)}<span className="ml-1 text-sm font-normal text-muted-foreground">/mês</span></p><div className="mt-4 flex justify-between text-xs text-muted-foreground"><span>{plan.active ? "Disponível" : "Arquivado"}</span><span>{(companies.data ?? []).filter((c) => c.plan_id === plan.id).length} empresas</span></div></CardContent></Card>)}</div>
