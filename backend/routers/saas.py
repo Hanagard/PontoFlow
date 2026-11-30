@@ -1,11 +1,13 @@
 """SaaS administration endpoints. Every route is restricted to super_admin."""
 import uuid
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from decimal import Decimal
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
 from lib.db import db
-from lib.security import UserContext, require_roles
+from lib.audit import AuditActor, write_audit
+from models.companies import CompanyCreate
+from lib.security import UserContext, client_ip, require_roles
 from lib.timeutil import now_utc
 
 router = APIRouter(prefix="/saas", tags=["saas"])
@@ -24,7 +26,7 @@ class PlanIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     min_employees: int = Field(ge=0)
     max_employees: int | None = Field(default=None, ge=1)
-    monthly_price: float = Field(ge=0, le=1000000)
+    monthly_price: Decimal = Field(ge=0, le=1000000, max_digits=10, decimal_places=2)
     active: bool = True
 
 
@@ -71,21 +73,18 @@ async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER
 
 
 @router.post("/companies", status_code=201)
-async def create_company(payload: dict, user: UserContext = Depends(SUPER_ADMIN)):
-    name = str(payload.get("name", "")).strip()
-    if len(name) < 2:
-        raise HTTPException(status_code=422, detail="Informe o nome da empresa.")
+async def create_company(payload: CompanyCreate, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
     doc = {
-        "id": uuid.uuid4().hex, "name": name, "cnpj": payload.get("cnpj") or None,
-        "timezone": payload.get("timezone") or "America/Belem",
-        "status": "ativa", "plan_id": payload.get("plan_id") or None, "created_at": now_utc(),
+        "id": uuid.uuid4().hex, "name": payload.name.strip(), "cnpj": payload.cnpj or None,
+        "timezone": payload.timezone, "status": "ativa", "created_at": now_utc(),
     }
     await db.companies.insert_one(dict(doc))
+    await write_audit(company_id=doc["id"], actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_CRIADA_SAAS", resource="company", resource_id=doc["id"], after={"name": doc["name"]}, ip=client_ip(request))
     return _company_out(doc, 0, 0, [])
 
 
 @router.patch("/companies/{company_id}")
-async def update_company(company_id: str, payload: CompanyUpdate, user: UserContext = Depends(SUPER_ADMIN)):
+async def update_company(company_id: str, payload: CompanyUpdate, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
     doc = await db.companies.find_one({"id": company_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Empresa não encontrada.")
@@ -95,6 +94,7 @@ async def update_company(company_id: str, payload: CompanyUpdate, user: UserCont
         raise HTTPException(status_code=400, detail="Plano não encontrado.")
     changes["updated_at"] = now_utc()
     await db.companies.update_one({"id": company_id}, {"$set": changes})
+    await write_audit(company_id=company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_ATUALIZADA_SAAS", resource="company", resource_id=company_id, before={k: doc.get(k) for k in changes}, after=changes, ip=client_ip(request))
     updated = {**doc, **changes}
     count = await db.employees.count_documents({"company_id": company_id})
     active = await db.employees.count_documents({"company_id": company_id, "status": "ativo"})
@@ -115,7 +115,7 @@ async def list_employees(q: str | None = None, company_id: str | None = None, us
         ]
     docs = await db.employees.find(query).sort("name", 1).to_list(2000)
     company_ids = list({d["company_id"] for d in docs})
-    company_docs = await db.companies.find({"id": {"$in": company_ids}}).to_list(len(company_ids)) if company_ids else []
+    company_docs = await db.companies.find({}).to_list(1000)
     company_names = {c["id"]: c.get("name", "") for c in company_docs}
     return [{
         "id": d["id"], "company_id": d["company_id"], "company_name": company_names.get(d["company_id"], ""),
@@ -137,16 +137,17 @@ async def list_plans(user: UserContext = Depends(SUPER_ADMIN)):
 
 
 @router.post("/plans", status_code=201)
-async def create_plan(payload: PlanIn, user: UserContext = Depends(SUPER_ADMIN)):
+async def create_plan(payload: PlanIn, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
     if payload.max_employees is not None and payload.max_employees < payload.min_employees:
         raise HTTPException(status_code=400, detail="O limite final deve ser maior que o inicial.")
     doc = {"id": uuid.uuid4().hex, **payload.model_dump(), "created_at": now_utc(), "updated_at": now_utc()}
     await db.saas_plans.insert_one(dict(doc))
-    return doc
+    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="PLANO_CRIADO", resource="saas_plan", resource_id=doc["id"], after={"name": doc["name"], "min_employees": doc["min_employees"], "max_employees": doc["max_employees"], "monthly_price": str(doc["monthly_price"])}, ip=client_ip(request))
+    return {**doc, "monthly_price": float(doc["monthly_price"])}
 
 
 @router.patch("/plans/{plan_id}")
-async def update_plan(plan_id: str, payload: PlanIn, user: UserContext = Depends(SUPER_ADMIN)):
+async def update_plan(plan_id: str, payload: PlanIn, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
     if payload.max_employees is not None and payload.max_employees < payload.min_employees:
         raise HTTPException(status_code=400, detail="O limite final deve ser maior que o inicial.")
     doc = await db.saas_plans.find_one({"id": plan_id})
@@ -155,4 +156,5 @@ async def update_plan(plan_id: str, payload: PlanIn, user: UserContext = Depends
     changes = payload.model_dump()
     changes["updated_at"] = now_utc()
     await db.saas_plans.update_one({"id": plan_id}, {"$set": changes})
-    return {**doc, **changes}
+    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="PLANO_ATUALIZADO", resource="saas_plan", resource_id=plan_id, before={k: doc.get(k) for k in changes}, after={**changes, "monthly_price": str(changes["monthly_price"])}, ip=client_ip(request))
+    return {**doc, **changes, "monthly_price": float(changes["monthly_price"])}
