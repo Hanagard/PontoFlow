@@ -24,6 +24,7 @@ Copie `backend/.env.example` para `backend/.env` e preencha:
 | `MONGO_URL` | string de conexão do MongoDB |
 | `DB_NAME` | nome do banco |
 | `CORS_ORIGINS` | origens permitidas, separadas por vírgula (**não** use `*` em produção) |
+| `TRUSTED_PROXY_IPS` | IPs/CIDRs dos proxies que podem informar `X-Forwarded-For`; padrão confia só em loopback |
 | `SESSION_SECRET` | segredo HS256 da sessão (≥32 caracteres aleatórios) |
 | `APP_TZ` | fuso padrão da plataforma (`America/Belem`) |
 
@@ -51,7 +52,15 @@ cd backend && uvicorn server:app --host 0.0.0.0 --port 8001
 Sirva `frontend/dist` e o backend **sob o mesmo domínio**, com `/api/*` roteado para a porta 8001. Como o frontend usa apenas caminhos relativos, nada precisa ser reconfigurado no cliente. Em origem única, ajuste também:
 
 1. `CORS_ORIGINS` para o domínio real;
-2. `secure=True` no cookie de sessão (`backend/lib/security.py::session_cookie_kwargs`) quando o tráfego for 100% HTTPS.
+2. `APP_ENV=production`; isso ativa `Secure` no cookie e exige origens CORS HTTPS exatas durante a inicialização.
+
+## Publicação em container
+
+O repositório inclui `Dockerfile` e `render.yaml` para publicar frontend e API no mesmo serviço web do Render. A imagem compila o frontend e o FastAPI serve os arquivos compilados, mantendo `/api/*` no mesmo domínio. O banco continua no MongoDB Atlas; ele precisa aceitar conexões de saída do serviço de hospedagem.
+
+No Render, crie o serviço com o blueprint e configure `MONGO_URL` com a URI do MongoDB Atlas. O blueprint gera `SESSION_SECRET`; `CORS_ORIGINS` deve ser a origem HTTPS exata do serviço (quando não for preenchida, o backend usa `RENDER_EXTERNAL_URL`). Não inclua credenciais no GitHub. Faça backup e use um cluster MongoDB persistente antes de cadastrar dados de clientes.
+
+O mesmo container publica a página institucional e a rota `/orcamento`. Os pedidos de orçamento são salvos em `saas_quote_requests` e aparecem na aba **Orçamentos** do painel do super administrador.
 
 ## Primeiro acesso
 
@@ -74,14 +83,16 @@ Logs: `/var/log/supervisor/backend.err.log`, `backend.out.log`, `frontend.err.lo
 
 ## Backup
 
-Os dados vivem no MongoDB: use `mongodump`/`mongorestore` do banco indicado em `DB_NAME`. A coleção `audit_logs` é append-only e deve ser incluída em toda rotina de backup por ser a trilha legal de alterações.
+Os dados vivem no MongoDB: use `mongodump`/`mongorestore` do banco indicado em `DB_NAME`. As coleções `audit_logs`, `rep_p_events`, `time_records`, `time_adjustment_requests` e `aej_movements` são necessárias para trilha e reconstrução da jornada e devem ser incluídas em toda rotina de backup.
 
 ## Segurança obrigatória em produção
 
 - Defina `APP_ENV=production`.
 - Defina `SESSION_SECRET` com pelo menos 64 caracteres aleatórios; o backend rejeita segredo ausente/fraco em produção.
 - Defina `CORS_ORIGINS` com as origens HTTPS exatas do aplicativo; não use `*`.
+- Configure `TRUSTED_PROXY_IPS` com os endereços/CIDRs dos proxies reversos. O backend ignora `X-Forwarded-For` enviado por outras origens.
 - O cookie `pf_session` passa a usar `Secure` automaticamente em produção.
 - Não envie `backend/.env`, `frontend/.env`, credenciais de demonstração ou `node_modules` no pacote de produção.
 - `VITE_DEMO_MODE` deve permanecer `false` em produção.
 - Execute `python seed.py` somente em ambiente de demonstração/teste controlado.
+
