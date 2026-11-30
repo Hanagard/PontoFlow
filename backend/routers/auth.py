@@ -1,51 +1,20 @@
-"""Auth routes (§22): POST /auth/login, POST /auth/logout, GET /auth/me.
-
-Session is an httpOnly cookie; no token is ever returned in a JSON body. Login failures are
-rate-limited per email+IP to blunt brute force (§19).
-"""
-
-import uuid
-from collections import defaultdict
-
+"""Authentication routes with verified signup and one-time super admin bootstrap."""
+import os, secrets, uuid
+from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-
 from lib.audit import AuditActor, write_audit
 from lib.db import db
-from lib.security import (
-    SESSION_COOKIE,
-    UserContext,
-    client_ip,
-    create_session_token,
-    get_current_user,
-    hash_password,
-    session_cookie_kwargs,
-    verify_password,
-)
+from lib.email_verification import email_delivery_configured, send_verification_email
+from lib.ratelimit import consume_rate_limit
+from lib.security import SESSION_COOKIE, UserContext, client_ip, create_session_token, get_current_user, hash_password, session_cookie_kwargs, verify_password
 from lib.timeutil import now_utc
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-MAX_ATTEMPTS = 8
-WINDOW_SECONDS = 300
-_attempts: dict[str, list[float]] = defaultdict(list)
-
-
-def _rate_limited(key: str) -> bool:
-    now = now_utc().timestamp()
-    recent = [t for t in _attempts[key] if now - t < WINDOW_SECONDS]
-    _attempts[key] = recent
-    return len(recent) >= MAX_ATTEMPTS
-
-
-def _record_attempt(key: str) -> None:
-    _attempts[key].append(now_utc().timestamp())
-
-
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=72)
-
 
 class MeOut(BaseModel):
     id: str
@@ -57,142 +26,108 @@ class MeOut(BaseModel):
     timezone: str
     employee_id: str | None = None
 
-
 class SignupIn(BaseModel):
-    """Self-service company onboarding — creates the company plus its first admin (§42)."""
-
     company_name: str = Field(min_length=2, max_length=120)
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=12, max_length=72)
     timezone: str = "America/Belem"
 
+class VerifyEmailIn(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+
+class ResendVerificationIn(BaseModel):
+    email: EmailStr
+
+class BootstrapAdminIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=72)
+    bootstrap_token: str = Field(min_length=32, max_length=256)
+
+def _ip(request: Request) -> str:
+    return client_ip(request) or "unknown"
 
 @router.post("/login", response_model=MeOut)
 async def login(payload: LoginIn, request: Request, response: Response):
-    email = payload.email.lower().strip()
-    key = f"{email}|{client_ip(request)}"
-    if _rate_limited(key):
+    email = str(payload.email).lower().strip()
+    if await consume_rate_limit("login_ip", _ip(request), 30, 300) or await consume_rate_limit("login_email", email, 10, 300):
         raise HTTPException(status_code=429, detail="Muitas tentativas. Aguarde alguns minutos e tente novamente.")
-
     user = await db.users.find_one({"email": email})
-    # Same generic message for unknown email and wrong password — no account enumeration.
     if not user or not verify_password(payload.password, user["password_hash"]):
-        _record_attempt(key)
         if user:
-            await write_audit(
-                company_id=user["company_id"],
-                actor=None,
-                action="LOGIN_FALHA",
-                resource="user",
-                resource_id=user["id"],
-                ip=client_ip(request),
-                user_agent=request.headers.get("user-agent"),
-            )
+            await write_audit(company_id=user["company_id"], actor=None, action="LOGIN_FALHA", resource="user", resource_id=user["id"], ip=_ip(request), user_agent=request.headers.get("user-agent"))
         raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
     if user.get("status") != "ativo":
-        raise HTTPException(status_code=403, detail="Usuário inativo. Procure o administrador.")
-
-    _attempts.pop(key, None)
+        raise HTTPException(status_code=403, detail="Confirme o e-mail ou procure o administrador.")
     response.set_cookie(value=create_session_token(user["id"]), **session_cookie_kwargs())
     company = await db.companies.find_one({"id": user["company_id"]}) or {}
-    await write_audit(
-        company_id=user["company_id"],
-        actor=AuditActor(id=user["id"], name=user["name"], role=user["role"]),
-        action="LOGIN",
-        resource="user",
-        resource_id=user["id"],
-        ip=client_ip(request),
-        user_agent=request.headers.get("user-agent"),
-    )
-    return MeOut(
-        id=user["id"],
-        name=user["name"],
-        email=user["email"],
-        role=user["role"],
-        company_id=user["company_id"],
-        company_name=company.get("name", ""),
-        timezone=company.get("timezone", "America/Belem"),
-        employee_id=user.get("employee_id"),
-    )
+    await write_audit(company_id=user["company_id"], actor=AuditActor(id=user["id"], name=user["name"], role=user["role"]), action="LOGIN", resource="user", resource_id=user["id"], ip=_ip(request), user_agent=request.headers.get("user-agent"))
+    return MeOut(id=user["id"], name=user["name"], email=user["email"], role=user["role"], company_id=user["company_id"], company_name=company.get("name", ""), timezone=company.get("timezone", "America/Belem"), employee_id=user.get("employee_id"))
 
-
-@router.post("/signup", response_model=MeOut)
-async def signup(payload: SignupIn, request: Request, response: Response):
-    email = payload.email.lower().strip()
+@router.post("/signup", status_code=202)
+async def signup(payload: SignupIn, request: Request):
+    if not email_delivery_configured():
+        raise HTTPException(status_code=503, detail="Cadastro temporariamente indisponível: verificação de e-mail não configurada.")
+    if await consume_rate_limit("signup", _ip(request), 5, 3600):
+        raise HTTPException(status_code=429, detail="Limite de cadastros atingido. Tente novamente mais tarde.")
+    email = str(payload.email).lower().strip()
     if await db.users.find_one({"email": email}):
         raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
-    company_id = uuid.uuid4().hex
-    await db.companies.insert_one(
-        {
-            "id": company_id,
-            "name": payload.company_name.strip(),
-            "cnpj": None,
-            "timezone": payload.timezone,
-            "status": "ativa",
-            "created_at": now_utc(),
-        }
-    )
-    user_id = uuid.uuid4().hex
-    await db.users.insert_one(
-        {
-            "id": user_id,
-            "company_id": company_id,
-            "name": payload.name.strip(),
-            "email": email,
-            "password_hash": hash_password(payload.password),
-            "role": "admin",
-            "employee_id": None,
-            "status": "ativo",
-            "created_at": now_utc(),
-        }
-    )
-    actor = AuditActor(id=user_id, name=payload.name, role="admin")
-    await write_audit(company_id=company_id, actor=actor, action="EMPRESA_CRIADA", resource="company", resource_id=company_id, after={"name": payload.company_name}, ip=client_ip(request))
-    await write_audit(company_id=company_id, actor=actor, action="USUARIO_CRIADO", resource="user", resource_id=user_id, after={"email": email, "role": "admin"}, ip=client_ip(request))
-    response.set_cookie(value=create_session_token(user_id), **session_cookie_kwargs())
-    return MeOut(
-        id=user_id,
-        name=payload.name.strip(),
-        email=email,
-        role="admin",
-        company_id=company_id,
-        company_name=payload.company_name.strip(),
-        timezone=payload.timezone,
-        employee_id=None,
-    )
-
-
-@router.get("/me", response_model=MeOut)
-async def me(user: UserContext = Depends(get_current_user)):
-    company = await db.companies.find_one({"id": user.company_id}) or {}
-    return MeOut(
-        id=user.id,
-        name=user.name,
-        email=user.email,
-        role=user.role,
-        company_id=user.company_id,
-        company_name=company.get("name", ""),
-        timezone=company.get("timezone", "America/Belem"),
-        employee_id=user.employee_id,
-    )
-
-
-@router.post("/logout")
-async def logout(request: Request, response: Response):
-    token_user = None
+    company_id, user_id, token = uuid.uuid4().hex, uuid.uuid4().hex, secrets.token_urlsafe(32)
+    created = now_utc()
+    await db.companies.insert_one({"id": company_id, "name": payload.company_name.strip(), "cnpj": None, "timezone": payload.timezone, "status": "ativa", "created_at": created})
     try:
-        token_user = await get_current_user(request)
-    except HTTPException:
-        pass
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    if token_user:
-        await write_audit(
-            company_id=token_user.company_id,
-            actor=AuditActor(id=token_user.id, name=token_user.name, role=token_user.role),
-            action="LOGOUT",
-            resource="user",
-            resource_id=token_user.id,
-            ip=client_ip(request),
-        )
-    return {"ok": True}
+        await db.users.insert_one({"id": user_id, "company_id": company_id, "name": payload.name.strip(), "email": email, "password_hash": hash_password(payload.password), "role": "admin", "employee_id": None, "status": "pendente_email", "verification_token": token, "verification_expires_at": created + timedelta(hours=24), "created_at": created})
+        send_verification_email(email, token)
+    except Exception:
+        await db.users.delete_one({"id": user_id})
+        await db.companies.delete_one({"id": company_id})
+        raise HTTPException(status_code=503, detail="Não foi possível enviar a confirmação. Tente novamente mais tarde.")
+    return {"status": "verification_required", "message": "Confira seu e-mail para ativar a conta."}
+
+@router.post("/verify-email", response_model=MeOut)
+async def verify_email(payload: VerifyEmailIn, response: Response):
+    user = await db.users.find_one({"verification_token": payload.token, "status": "pendente_email", "verification_expires_at": {"$gt": now_utc()}})
+    if not user:
+        raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"status": "ativo", "email_verified_at": now_utc()}, "$unset": {"verification_token": "", "verification_expires_at": ""}})
+    response.set_cookie(value=create_session_token(user["id"]), **session_cookie_kwargs())
+    company = await db.companies.find_one({"id": user["company_id"]}) or {}
+    await write_audit(company_id=user["company_id"], actor=AuditActor(id=user["id"], name=user["name"], role=user["role"]), action="EMAIL_CONFIRMADO", resource="user", resource_id=user["id"])
+    return MeOut(id=user["id"], name=user["name"], email=user["email"], role=user["role"], company_id=user["company_id"], company_name=company.get("name", ""), timezone=company.get("timezone", "America/Belem"), employee_id=user.get("employee_id"))
+
+@router.post("/resend-verification", status_code=202)
+async def resend_verification(payload: ResendVerificationIn, request: Request):
+    if await consume_rate_limit("resend", _ip(request), 5, 3600):
+        raise HTTPException(status_code=429, detail="Tente novamente mais tarde.")
+    email = str(payload.email).lower().strip()
+    user = await db.users.find_one({"email": email, "status": "pendente_email"})
+    # Keep response identical to avoid account enumeration.
+    if user and email_delivery_configured():
+        token = secrets.token_urlsafe(32)
+        await db.users.update_one({"id": user["id"]}, {"$set": {"verification_token": token, "verification_expires_at": now_utc() + timedelta(hours=24)}})
+        try: send_verification_email(email, token)
+        except Exception: pass
+    return {"status": "accepted", "message": "Se houver uma conta pendente, enviaremos a confirmação."}
+
+@router.post("/bootstrap-super-admin", response_model=MeOut)
+async def bootstrap_super_admin(payload: BootstrapAdminIn, response: Response):
+    configured = os.environ.get("SUPER_ADMIN_BOOTSTRAP_TOKEN", "")
+    if len(configured) < 32 or not secrets.compare_digest(payload.bootstrap_token, configured):
+        raise HTTPException(status_code=403, detail="Token de inicialização inválido.")
+    claimed = await db.system_state.find_one_and_update({"_id": "super_admin_bootstrap", "status": {"$ne": "complete"}}, {"$set": {"status": "claimed", "claimed_at": now_utc()}}, upsert=True, return_document=True)
+    if not claimed or claimed.get("status") == "complete":
+        raise HTTPException(status_code=409, detail="A inicialização do super admin já foi utilizada.")
+    if await db.users.find_one({"role": "super_admin"}):
+        await db.system_state.update_one({"_id": "super_admin_bootstrap"}, {"$set": {"status": "complete"}})
+        raise HTTPException(status_code=409, detail="Já existe um super admin.")
+    user_id, company_id = uuid.uuid4().hex, "pontoflow-platform"
+    await db.companies.update_one({"id": company_id}, {"$setOnInsert": {"id": company_id, "name": "Ponto Flow", "timezone": "America/Belem", "status": "ativa", "created_at": now_utc()}}, upsert=True)
+    email = str(payload.email).lower().strip()
+    await db.users.insert_one({"id": user_id, "company_id": company_id, "name": payload.name.strip(), "email": email, "password_hash": hash_password(payload.password), "role": "super_admin", "employee_id": None, "status": "ativo", "created_at": now_utc()})
+    await db.system_state.update_one({"_id": "super_admin_bootstrap"}, {"$set": {"status": "complete"}, "$unset": {"claimed_at": ""}})
+    response.set_cookie(value=create_session_token(user_id), **session_cookie_kwargs())
+    return MeOut(id=user_id, name=payload.name.strip(), email=email, role="super_admin", company_id=company_id, company_name="Ponto Flow", timezone="America/Belem")
+
+

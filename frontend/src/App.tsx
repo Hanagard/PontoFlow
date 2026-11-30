@@ -20,6 +20,10 @@ import Alertas from "@/pages/Alertas";
 import Apresentacao from "@/pages/Apresentacao";
 import CadastroEmpresa from "@/pages/CadastroEmpresa";
 import Orcamento from "@/pages/Orcamento";
+import VerificarEmail from "@/pages/VerificarEmail";
+import ConfigurarSuperAdmin from "@/pages/ConfigurarSuperAdmin";
+import CadastroPendente from "@/pages/CadastroPendente";
+
 
 function FullScreenLoader() {
   return (
@@ -57,6 +61,9 @@ export default function App() {
         <Route path="/app" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<CadastroEmpresa />} />
+        <Route path="/cadastro-pendente" element={<CadastroPendente />} />
+        <Route path="/verificar-email" element={<VerificarEmail />} />
+        <Route path="/configurar-super-admin" element={<ConfigurarSuperAdmin />} />
         <Route path="/orcamento" element={<Orcamento />} />
 
         {/* Área do funcionário */}

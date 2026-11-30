@@ -108,7 +108,14 @@ def require_roles(*roles: str):
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Only trust Render's proxy header when running behind Render.
+    if os.environ.get("RENDER_EXTERNAL_URL"):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        candidate = forwarded.split(",")[0].strip()
+        if candidate:
+            import ipaddress
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                pass
     return request.client.host if request.client else ""

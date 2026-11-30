@@ -96,3 +96,7 @@ Os dados vivem no MongoDB: use `mongodump`/`mongorestore` do banco indicado em `
 - `VITE_DEMO_MODE` deve permanecer `false` em produção.
 - Execute `python seed.py` somente em ambiente de demonstração/teste controlado.
 
+
+
+## Render e MongoDB Atlas
+Configure PUBLIC_APP_URL, SMTP e SUPER_ADMIN_BOOTSTRAP_TOKEN no Render antes de abrir cadastro público. Use token temporário aleatório com pelo menos 32 caracteres e remova-o depois de criar o primeiro super admin. O serviço valida conectividade MongoDB no startup e expõe /api/health/ready.

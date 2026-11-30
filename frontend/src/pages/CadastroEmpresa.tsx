@@ -15,8 +15,8 @@ export default function CadastroEmpresa() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const createAccount = useMutation({
-    mutationFn: (payload: { company_name: string; name: string; email: string; password: string }) => apiPost<Me>("/auth/signup", payload),
-    onSuccess: async (me) => { await beginSession(); navigate(homeFor(me.role), { replace: true }); },
+    mutationFn: (payload: { company_name: string; name: string; email: string; password: string }) => apiPost<{ status: string }>("/auth/signup", payload),
+    onSuccess: () => { navigate("/cadastro-pendente", { replace: true }); },
     onError: (err) => setError(errorMessage(err, "Não foi possível criar a conta. Confira os dados e tente novamente.")),
   });
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -33,7 +33,7 @@ export default function CadastroEmpresa() {
         <div className="space-y-1.5"><Label htmlFor="company">Nome da empresa</Label><Input id="company" name="company" autoComplete="organization" minLength={2} maxLength={120} required placeholder="Sua empresa" /></div>
         <div className="space-y-1.5"><Label htmlFor="name">Seu nome</Label><Input id="name" name="name" autoComplete="name" minLength={2} maxLength={120} required placeholder="Nome do administrador" /></div>
         <div className="space-y-1.5"><Label htmlFor="email">E-mail de acesso</Label><Input id="email" name="email" type="email" autoComplete="email" required placeholder="voce@empresa.com.br" /></div>
-        <div className="space-y-1.5"><Label htmlFor="password">Crie uma senha</Label><Input id="password" name="password" type="password" autoComplete="new-password" minLength={6} maxLength={72} required placeholder="Pelo menos 6 caracteres" /><p className="text-xs text-slate-500">Use pelo menos 6 caracteres.</p></div>
+        <div className="space-y-1.5"><Label htmlFor="password">Crie uma senha</Label><Input id="password" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required placeholder="Pelo menos 12 caracteres" /><p className="text-xs text-slate-500">Use pelo menos 12 caracteres. A confirmação por e-mail será necessária antes de entrar.</p></div>
         {error && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{error}</p>}
         <Button type="submit" className="w-full bg-emerald-600 text-white hover:bg-emerald-700" size="lg" disabled={createAccount.isPending}>{createAccount.isPending && <Loader2 className="size-4 animate-spin" />} Criar conta da empresa</Button>
         <p className="text-center text-xs leading-5 text-slate-500">Ao continuar, você cria o espaço da empresa e a conta do administrador.</p>

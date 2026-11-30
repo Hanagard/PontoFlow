@@ -1,12 +1,14 @@
 """SaaS administration endpoints. Every route is restricted to super_admin."""
 import uuid
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import timedelta
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from lib.audit import AuditActor, write_audit
 from lib.db import db
 from lib.security import UserContext, client_ip, hash_password, require_roles
 from lib.timeutil import now_utc
+from lib.ratelimit import consume_rate_limit
 
 router = APIRouter(prefix="/saas", tags=["saas"])
 SUPER_ADMIN = require_roles("super_admin")
@@ -41,25 +43,34 @@ class QuoteRequestIn(BaseModel):
     employee_count: int = Field(ge=0, le=1000000)
     message: str | None = Field(default=None, max_length=1000)
     website: str | None = Field(default=None, max_length=200)
+    privacy_accepted: bool = False
 
 def _company_out(doc: dict, count: int, active: int, admins: list[dict]) -> dict:
     return {"id": doc["id"], "name": doc.get("name", ""), "cnpj": doc.get("cnpj"), "timezone": doc.get("timezone", "America/Belem"), "status": doc.get("status", "ativa"), "created_at": doc.get("created_at"), "employee_count": count, "active_employee_count": active, "plan_id": doc.get("plan_id"), "admin_name": admins[0].get("name") if admins else None, "admin_email": admins[0].get("email") if admins else None}
 
 @router.post("/quote-requests", status_code=201)
-async def create_quote_request(payload: QuoteRequestIn):
-    """Public lead form; the super admin reviews requests in the SaaS panel."""
+async def create_quote_request(payload: QuoteRequestIn, request: Request):
     if payload.website:
         return {"id": "", "status": "novo", "created_at": now_utc()}
+    ip = client_ip(request) or "unknown"
+    if await consume_rate_limit("quote", ip, 5, 3600):
+        raise HTTPException(status_code=429, detail="Limite atingido. Tente novamente mais tarde.")
+    if not payload.privacy_accepted:
+        raise HTTPException(status_code=422, detail="É necessário aceitar o aviso de privacidade.")
+    now = now_utc()
     doc = {
         "id": uuid.uuid4().hex,
-        **payload.model_dump(),
         "company_name": payload.company_name.strip(),
         "contact_name": payload.contact_name.strip(),
         "email": str(payload.email).lower().strip(),
         "phone": payload.phone.strip(),
+        "employee_count": payload.employee_count,
         "message": (payload.message or "").strip() or None,
         "status": "novo",
-        "created_at": now_utc(),
+        "privacy_version": "2026-11-30",
+        "privacy_accepted_at": now,
+        "created_at": now,
+        "expires_at": now + timedelta(days=180),
     }
     await db.saas_quote_requests.insert_one(dict(doc))
     return {"id": doc["id"], "status": doc["status"], "created_at": doc["created_at"]}
@@ -151,3 +162,12 @@ async def update_plan(plan_id: str, payload: PlanIn, request: Request, user: Use
     return {**doc, **changes, "monthly_price": float(changes["monthly_price"])}
 
 
+
+@router.delete("/quote-requests/{quote_id}", status_code=204)
+async def delete_quote_request(quote_id: str, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
+    doc = await db.saas_quote_requests.find_one({"id": quote_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Solicitação não encontrada.")
+    await db.saas_quote_requests.delete_one({"id": quote_id})
+    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="ORCAMENTO_EXCLUIDO", resource="quote_request", resource_id=quote_id, ip=client_ip(request))
+    return Response(status_code=204)

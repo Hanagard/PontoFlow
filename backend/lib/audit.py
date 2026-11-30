@@ -11,6 +11,9 @@ from lib.db import db
 
 AUDIT_ACTIONS = {
     "LOGIN",
+    "EMAIL_CONFIRMADO",
+    "SUPER_ADMIN_BOOTSTRAP",
+    "ORCAMENTO_EXCLUIDO",
     "LOGIN_FALHA",
     "LOGOUT",
     "USUARIO_CRIADO",

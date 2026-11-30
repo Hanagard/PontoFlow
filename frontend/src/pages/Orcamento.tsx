@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/components/States";
 
-type QuoteForm = { company_name: string; contact_name: string; email: string; phone: string; employee_count: number; message?: string; website?: string };
+type QuoteForm = { company_name: string; contact_name: string; email: string; phone: string; employee_count: number; message?: string; website?: string; privacy_accepted: boolean };
 
 export default function Orcamento() {
   const [sent, setSent] = useState(false);
@@ -22,7 +22,7 @@ export default function Orcamento() {
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError(null);
     const data = new FormData(event.currentTarget);
-    send.mutate({ company_name: String(data.get("company_name")), contact_name: String(data.get("contact_name")), email: String(data.get("email")), phone: String(data.get("phone")), employee_count: Number(data.get("employee_count")), message: String(data.get("message") || ""), website: String(data.get("website") || "") });
+    send.mutate({ company_name: String(data.get("company_name")), contact_name: String(data.get("contact_name")), email: String(data.get("email")), phone: String(data.get("phone")), employee_count: Number(data.get("employee_count")), message: String(data.get("message") || ""), website: String(data.get("website") || ""), privacy_accepted: data.get("privacy_accepted") === "on" });
   };
   return <main className="min-h-screen bg-slate-50 px-5 py-10 sm:px-8 sm:py-16">
     <div className="mx-auto max-w-5xl">
@@ -37,6 +37,7 @@ export default function Orcamento() {
               <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="contact_name">Seu nome</Label><Input id="contact_name" name="contact_name" autoComplete="name" minLength={2} maxLength={120} required placeholder="Nome do contato" /></div><div className="space-y-1.5"><Label htmlFor="employee_count">Funcionários</Label><Input id="employee_count" name="employee_count" type="number" min="0" max="1000000" required placeholder="Ex.: 25" /></div></div>
               <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="email">E-mail para retorno</Label><Input id="email" name="email" type="email" autoComplete="email" required placeholder="voce@empresa.com.br" /></div><div className="space-y-1.5"><Label htmlFor="phone">Telefone / WhatsApp</Label><Input id="phone" name="phone" type="tel" autoComplete="tel" minLength={8} maxLength={30} required placeholder="(00) 00000-0000" /></div></div>
               <div className="space-y-1.5"><Label htmlFor="message">O que sua empresa precisa? <span className="font-normal text-slate-500">(opcional)</span></Label><Textarea id="message" name="message" maxLength={1000} rows={3} placeholder="Conte um pouco sobre sua rotina ou dúvidas." /></div>
+              <label className="flex items-start gap-2 text-xs leading-5 text-slate-600"><input type="checkbox" name="privacy_accepted" required className="mt-1" /> Aceito o uso dos meus dados para retorno sobre este orçamento. Os dados serão apagados após 180 dias.</label>
               {error && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{error}</p>}
               <Button type="submit" size="lg" className="w-full bg-emerald-600 text-white hover:bg-emerald-700" disabled={send.isPending}>{send.isPending && <Loader2 className="size-4 animate-spin" />} Enviar pedido de orçamento</Button>
               <p className="text-center text-xs leading-5 text-slate-500">Usaremos seus dados apenas para responder a esta solicitação.</p>

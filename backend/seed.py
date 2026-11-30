@@ -5,6 +5,7 @@ Safe to re-run — it clears only the demo company's documents, never other tena
 """
 
 import asyncio
+import os
 import random
 import uuid
 from datetime import date, timedelta
@@ -66,7 +67,7 @@ USERS = [
     {"id": "user-gestor", "name": "João Pereira", "email": "gestor@pontoflow.com.br", "role": "gestor", "employee_id": "emp-joao"},
     {"id": "user-maria", "name": "Maria Silva", "email": "maria.silva@pontoflow.com.br", "role": "funcionario", "employee_id": "emp-maria"},
 ]
-PASSWORD = "Ponto@2026"
+PASSWORD = demo_password
 
 
 async def main() -> None:

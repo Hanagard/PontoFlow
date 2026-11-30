@@ -6,12 +6,26 @@ services:
     region: ohio
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /api/
+    healthCheckPath: /api/health/ready
     envVars:
       - key: APP_ENV
         value: production
       - key: DB_NAME
         value: pontoflow
+      - key: PUBLIC_APP_URL
+        value: https://pontoflow.onrender.com
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SUPER_ADMIN_BOOTSTRAP_TOKEN
+        sync: false
       - key: MONGO_URL
         sync: false
       - key: SESSION_SECRET

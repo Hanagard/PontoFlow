@@ -58,3 +58,11 @@ Handler global em `server.py` converte exceção não tratada em `500 {"detail":
 1. Restringir `CORS_ORIGINS` ao domínio real e marcar o cookie como `secure` quando servido exclusivamente por HTTPS (`lib/security.session_cookie_kwargs`).
 2. Rate limit atual é em memória do processo — mover para Redis ao escalar horizontalmente.
 3. Rotação de `SESSION_SECRET` invalida todas as sessões (comportamento esperado, documentar na operação).
+
+
+## Cadastro público, abuso e proxies
+- O cadastro exige senha de pelo menos 12 caracteres e confirmação por e-mail antes da ativação.
+- Cadastro, reenvio de confirmação, login e orçamento usam limites persistidos no MongoDB com expiração automática.
+- O cabeçalho X-Forwarded-For só é considerado quando o processo detecta o ambiente Render; nos demais ambientes usa o IP do socket.
+- A prontidão /api/health/ready depende de ping ao MongoDB. A inicialização falha se o banco ou índices obrigatórios não estiverem disponíveis.
+- O primeiro super admin é criado uma única vez em /configurar-super-admin, usando token temporário configurado no Render. Remova esse token do ambiente após o uso.

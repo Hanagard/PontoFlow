@@ -34,7 +34,8 @@ from routers.saas import router as saas_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.index_task = asyncio.create_task(ensure_indexes())
+    await client.admin.command("ping")
+    await ensure_indexes()
     yield
     client.close()
 
@@ -51,7 +52,19 @@ class StatusCheckCreate(BaseModel):
 
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"service": "Ponto Flow", "status": "online"}
+
+@api_router.get("/health/live")
+async def health_live():
+    return {"status": "alive"}
+
+@api_router.get("/health/ready")
+async def health_ready():
+    try:
+        await client.admin.command("ping")
+        return {"status": "ready", "database": "connected"}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable"})
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
