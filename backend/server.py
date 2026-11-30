@@ -1,9 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from starlette.staticfiles import StaticFiles
 import os
 import logging
 from pathlib import Path
@@ -14,6 +15,8 @@ from datetime import datetime
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+if not os.environ.get("CORS_ORIGINS") and os.environ.get("RENDER_EXTERNAL_URL"):
+    os.environ["CORS_ORIGINS"] = os.environ["RENDER_EXTERNAL_URL"]
 
 from lib.db import client, db, ensure_indexes
 from routers.auth import router as auth_router
@@ -94,3 +97,14 @@ async def security_headers(request: Request, call_next):
     return response
 
 app.include_router(api_router)
+
+# Serve the production SPA from the same origin as the API.
+FRONTEND_DIST = ROOT_DIR.parent / "frontend" / "dist"
+if FRONTEND_DIST.is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets", check_dir=False), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def serve_frontend(path: str):
+        if path == "" or (path != "api" and not path.startswith("api/")):
+            return FileResponse(FRONTEND_DIST / "index.html")
+        return JSONResponse(status_code=404, content={"detail": "Não encontrado."})
