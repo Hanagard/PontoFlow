@@ -1,0 +1,16 @@
+.git
+.gitignore
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+.pythonpkgs
+.yarn-cache
+.corepack
+.emergent
+backend/*.log
+backend/*_tmp.py
+
