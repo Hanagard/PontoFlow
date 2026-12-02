@@ -131,3 +131,36 @@ async def bootstrap_super_admin(payload: BootstrapAdminIn, response: Response):
     return MeOut(id=user_id, name=payload.name.strip(), email=email, role="super_admin", company_id=company_id, company_name="Ponto Flow", timezone="America/Belem")
 
 
+
+@router.get("/me", response_model=MeOut)
+async def me(user: UserContext = Depends(get_current_user)):
+    company = await db.companies.find_one({"id": user.company_id}) or {}
+    return MeOut(
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        role=user.role,
+        company_id=user.company_id,
+        company_name=company.get("name", ""),
+        timezone=company.get("timezone", "America/Belem"),
+        employee_id=user.employee_id,
+    )
+
+@router.post("/logout")
+async def logout(request: Request, response: Response):
+    token_user = None
+    try:
+        token_user = await get_current_user(request)
+    except HTTPException:
+        pass
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    if token_user:
+        await write_audit(
+            company_id=token_user.company_id,
+            actor=AuditActor(id=token_user.id, name=token_user.name, role=token_user.role),
+            action="LOGOUT",
+            resource="user",
+            resource_id=token_user.id,
+            ip=client_ip(request),
+        )
+    return {"ok": True}
