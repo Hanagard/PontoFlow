@@ -177,7 +177,7 @@ def _plan_out(doc: dict) -> dict:
         "name": doc.get("name", ""),
         "employee_limit": employee_limit_for(doc),
         "monthly_price": float(doc.get("monthly_price", 0)),
-        "features": doc.get("features", []),
+        "features": doc.get("features") or [],
         "active": doc.get("active", True),
         "created_at": doc.get("created_at"),
         "updated_at": doc.get("updated_at"),
