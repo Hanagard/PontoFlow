@@ -127,7 +127,7 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
                 "password_hash": hash_password(payload.login_password),
                 "role": payload.access_role,
                 "employee_id": employee_id,
-                "status": "ativo",
+                "status": doc["status"],
                 "created_at": now_utc(),
             }
         )
@@ -141,7 +141,7 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
         action="FUNCIONARIO_CRIADO",
         resource="employee",
         resource_id=employee_id,
-        after={"name": doc["name"], "matricula": doc["matricula"], "cpf": cpf_masked(digits)},
+        after={"name": doc["name"], "matricula": doc["matricula"], "cpf": cpf_masked(digits), "access_role": doc["access_role"]},
         ip=client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
