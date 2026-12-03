@@ -41,10 +41,7 @@ async def _profile(company: dict) -> dict:
     plan = None
     if plan_doc:
         plan = {
-            "id": plan_doc["id"],
             "name": plan_doc.get("name", ""),
-            "min_employees": plan_doc.get("min_employees", 0),
-            "max_employees": plan_doc.get("max_employees"),
             "monthly_price": float(plan_doc.get("monthly_price", 0)),
         }
     return {
