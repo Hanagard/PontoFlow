@@ -21,7 +21,7 @@ class EmployeeCreate(BaseModel):
     hired_at: str | None = None  # YYYY-MM-DD
     # Optional login creation in the same transaction of the employee creation flow.
     create_login: bool = False
-    login_password: str | None = Field(default=None, max_length=72)
+    login_password: str | None = Field(default=None, min_length=12, max_length=72)
 
 
 class EmployeeUpdate(BaseModel):

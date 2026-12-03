@@ -60,6 +60,9 @@ async def login(payload: LoginIn, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
     if user.get("status") != "ativo":
         raise HTTPException(status_code=403, detail="Confirme o e-mail ou procure o administrador.")
+    company_status = await db.companies.find_one({"id": user["company_id"]}, {"status": 1})
+    if user.get("role") != "super_admin" and company_status and company_status.get("status") == "inativa":
+        raise HTTPException(status_code=403, detail="A empresa está inativa. Procure o suporte.")
     response.set_cookie(value=create_session_token(user["id"]), **session_cookie_kwargs())
     company = await db.companies.find_one({"id": user["company_id"]}) or {}
     await write_audit(company_id=user["company_id"], actor=AuditActor(id=user["id"], name=user["name"], role=user["role"]), action="LOGIN", resource="user", resource_id=user["id"], ip=_ip(request), user_agent=request.headers.get("user-agent"))
@@ -76,7 +79,7 @@ async def signup(payload: SignupIn, request: Request):
         raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     company_id, user_id, token = uuid.uuid4().hex, uuid.uuid4().hex, secrets.token_urlsafe(32)
     created = now_utc()
-    await db.companies.insert_one({"id": company_id, "name": payload.company_name.strip(), "cnpj": None, "timezone": payload.timezone, "status": "ativa", "created_at": created})
+    await db.companies.insert_one({"id": company_id, "name": payload.company_name.strip(), "cnpj": None, "timezone": payload.timezone, "status": "pendente_email", "signup_expires_at": created + timedelta(hours=24), "created_at": created})
     try:
         await db.users.insert_one({"id": user_id, "company_id": company_id, "name": payload.name.strip(), "email": email, "password_hash": hash_password(payload.password), "role": "admin", "employee_id": None, "status": "pendente_email", "verification_token": token, "verification_expires_at": created + timedelta(hours=24), "created_at": created})
         send_verification_email(email, token)
@@ -92,6 +95,10 @@ async def verify_email(payload: VerifyEmailIn, response: Response):
     if not user:
         raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
     await db.users.update_one({"id": user["id"]}, {"$set": {"status": "ativo", "email_verified_at": now_utc()}, "$unset": {"verification_token": "", "verification_expires_at": ""}})
+    await db.companies.update_one(
+        {"id": user["company_id"]},
+        {"$set": {"status": "ativa"}, "$unset": {"signup_expires_at": ""}},
+    )
     response.set_cookie(value=create_session_token(user["id"]), **session_cookie_kwargs())
     company = await db.companies.find_one({"id": user["company_id"]}) or {}
     await write_audit(company_id=user["company_id"], actor=AuditActor(id=user["id"], name=user["name"], role=user["role"]), action="EMAIL_CONFIRMADO", resource="user", resource_id=user["id"])
@@ -106,7 +113,9 @@ async def resend_verification(payload: ResendVerificationIn, request: Request):
     # Keep response identical to avoid account enumeration.
     if user and email_delivery_configured():
         token = secrets.token_urlsafe(32)
-        await db.users.update_one({"id": user["id"]}, {"$set": {"verification_token": token, "verification_expires_at": now_utc() + timedelta(hours=24)}})
+        expires_at = now_utc() + timedelta(hours=24)
+        await db.users.update_one({"id": user["id"]}, {"$set": {"verification_token": token, "verification_expires_at": expires_at}})
+        await db.companies.update_one({"id": user["company_id"]}, {"$set": {"signup_expires_at": expires_at}})
         try: send_verification_email(email, token)
         except Exception: pass
     return {"status": "accepted", "message": "Se houver uma conta pendente, enviaremos a confirmação."}

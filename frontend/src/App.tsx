@@ -23,6 +23,7 @@ import Orcamento from "@/pages/Orcamento";
 import VerificarEmail from "@/pages/VerificarEmail";
 import ConfigurarSuperAdmin from "@/pages/ConfigurarSuperAdmin";
 import CadastroPendente from "@/pages/CadastroPendente";
+import Empresa from "@/pages/Empresa";
 
 
 function FullScreenLoader() {
@@ -76,6 +77,7 @@ export default function App() {
 
         {/* Área administrativa */}
         <Route path="/painel" element={<Protected allow={["admin", "gestor"]}><Painel /></Protected>} />
+        <Route path="/empresa" element={<Protected allow={["admin"]}><Empresa /></Protected>} />
         <Route path="/saas" element={<Protected allow={["super_admin"]}><PainelSaaS /></Protected>} />
         <Route path="/alertas" element={<Protected allow={MANAGERS}><Alertas /></Protected>} />
         <Route path="/funcionarios" element={<Protected allow={MANAGERS}><Funcionarios /></Protected>} />

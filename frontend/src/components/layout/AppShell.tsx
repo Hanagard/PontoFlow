@@ -32,6 +32,7 @@ function navFor(me: Me | undefined): NavItem[] {
   ];
   if (me.role !== "gestor") { items.push({ to: "/jornadas", label: "Jornadas", icon: Clock }); items.push({ to: "/calendario", label: "Calendário", icon: CalendarDays }); }
   items.push({ to: "/auditoria", label: "Auditoria", icon: ShieldCheck });
+  if (me.role === "admin") items.push({ to: "/empresa", label: "Empresa", icon: Building2 });
   return items;
 }
 

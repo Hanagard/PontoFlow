@@ -100,7 +100,7 @@ export default function Funcionarios() {
     onError: (error) => toast.error(errorMessage(error, "Não foi possível atualizar a situação.")),
   });
 
-  const valid = form.name.trim().length > 1 && form.cpf.replace(/\D/g, "").length === 11 && form.matricula.trim();
+  const valid = form.name.trim().length > 1 && form.cpf.replace(/\D/g, "").length === 11 && form.matricula.trim() && (!form.create_login || (!!form.email.trim() && form.login_password.length >= 12));
 
   return (
     <AppShell title="Funcionários" subtitle="Cadastro, jornada e situação da equipe">
@@ -192,11 +192,12 @@ export default function Funcionarios() {
                   </div>
                   {form.create_login ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor="f-password">Senha inicial (mínimo 6 caracteres)</Label>
+                      <Label htmlFor="f-password">Senha inicial (mínimo 12 caracteres)</Label>
                       <Input
                         id="f-password"
                         type="password"
                         value={form.login_password}
+                        minLength={12}
                         onChange={(e) => setForm({ ...form, login_password: e.target.value })}
                         data-testid="employee-form-password"
                       />

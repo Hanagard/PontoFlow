@@ -66,3 +66,10 @@ Handler global em `server.py` converte exceção não tratada em `500 {"detail":
 - O cabeçalho X-Forwarded-For só é considerado quando o processo detecta o ambiente Render; nos demais ambientes usa o IP do socket.
 - A prontidão /api/health/ready depende de ping ao MongoDB. A inicialização falha se o banco ou índices obrigatórios não estiverem disponíveis.
 - O primeiro super admin é criado uma única vez em /configurar-super-admin, usando token temporário configurado no Render. Remova esse token do ambiente após o uso.
+
+
+## Separação de responsabilidades da empresa
+- Administradores podem consultar e editar apenas nome, CNPJ e fuso horário da própria empresa na rota /api/company/me.
+- O plano e o status da empresa são visíveis, mas apenas o super admin pode alterá-los.
+- Desativar uma empresa bloqueia novos logins e invalida o acesso autenticado à API em chamadas subsequentes.
+- Todas as senhas criadas pelo cadastro, painel SaaS e cadastro de funcionário exigem no mínimo 12 caracteres.

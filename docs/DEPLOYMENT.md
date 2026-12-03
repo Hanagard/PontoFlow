@@ -100,3 +100,9 @@ Os dados vivem no MongoDB: use `mongodump`/`mongorestore` do banco indicado em `
 
 ## Render e MongoDB Atlas
 Configure PUBLIC_APP_URL, SMTP e SUPER_ADMIN_BOOTSTRAP_TOKEN no Render antes de abrir cadastro público. Use token temporário aleatório com pelo menos 32 caracteres e remova-o depois de criar o primeiro super admin. O serviço valida conectividade MongoDB no startup e expõe /api/health/ready.
+
+
+## Gestão da empresa e faixas de planos
+Administradores da empresa acessam a aba Empresa para editar nome, CNPJ e fuso horário. O vínculo do plano e a ativação/desativação continuam sob controle do super admin. Faixas de planos ativas não podem se sobrepor, e o sistema recusa vincular uma faixa cujo limite máximo seja menor que a equipe ativa.
+
+No cadastro público, contas e empresas pendentes expiram automaticamente após 24 horas; reenvio de confirmação renova esse prazo. Pedidos de orçamento são removidos após 180 dias pelo TTL do MongoDB.

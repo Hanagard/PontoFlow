@@ -31,6 +31,7 @@ from routers.calendar import router as calendar_router
 from routers.hoursbank import router as hoursbank_router
 from routers.alerts import router as alerts_router
 from routers.saas import router as saas_router
+from routers.company import router as company_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -80,7 +81,7 @@ async def get_status_checks():
 for feature_router in (
     auth_router, users_router, employees_router, schedules_router, records_router,
     timesheet_router, adjustments_router, dashboard_router, calendar_router,
-    hoursbank_router, alerts_router, saas_router,
+    hoursbank_router, alerts_router, saas_router, company_router,
 ):
     api_router.include_router(feature_router)
 

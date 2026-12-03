@@ -4,8 +4,8 @@ Revisão técnica inicial, não substitui validação jurídica nem define sozin
 
 ## Coleta e retenção
 - Formulário de orçamento: nome, e-mail, telefone, empresa, porte e mensagem; a interface exige aceite específico para retorno comercial.
-- Solicitações são apagadas automaticamente após 180 dias (campo expirável com índice TTL) e podem ser apagadas antes pelo super admin.
-- Tokens de cadastros pendentes expiram em 24 horas, mas a conta pendente requer política de limpeza operacional antes do lançamento.
+- Solicitações são apagadas automaticamente após 180 dias por índice TTL. O super admin acompanha e atualiza o status do pedido.
+- Contas e empresas pendentes expiram automaticamente em 24 horas; o reenvio da confirmação renova o prazo.
 - Dados cadastrais de empresas, funcionários e ponto não recebem expiração automática. Definir prazo de retenção, exportação e exclusão por encerramento de contrato antes de usar com clientes.
 - Dados de ponto e identificadores de funcionários podem conter dados pessoais. Limitar acesso por tenant e perfil, documentar finalidade, base legal, canal de direitos e contato do controlador.
 

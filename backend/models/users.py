@@ -13,7 +13,7 @@ Role = Literal["super_admin", "admin", "gestor", "funcionario"]
 class UserCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=12, max_length=72)
     role: Role
     employee_id: str | None = None
 

@@ -108,8 +108,8 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
     }
 
     if payload.create_login:
-        if not doc["email"] or not payload.login_password or len(payload.login_password) < 6:
-            raise HTTPException(status_code=400, detail="Para criar acesso informe e-mail e senha com no mínimo 6 caracteres.")
+        if not doc["email"] or not payload.login_password or len(payload.login_password) < 12:
+            raise HTTPException(status_code=400, detail="Para criar acesso informe e-mail e senha com no mínimo 12 caracteres.")
         if await db.users.find_one({"email": doc["email"]}):
             raise HTTPException(status_code=409, detail="Este e-mail já possui acesso ao sistema.")
         user_id = uuid.uuid4().hex

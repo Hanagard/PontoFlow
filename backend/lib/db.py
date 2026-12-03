@@ -23,14 +23,19 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("created_at", DESCENDING)], name="created_at_desc"),
         IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="status_created"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_at_ttl"),
     ],
     "status_checks": [IndexModel([("timestamp", DESCENDING)], name="timestamp_desc")],
-    "companies": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "companies": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("signup_expires_at", ASCENDING)], expireAfterSeconds=0, name="signup_expires_ttl"),
+    ],
     "users": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("email", ASCENDING)], name="email", unique=True),
         IndexModel([("company_id", ASCENDING), ("role", ASCENDING)], name="company_role"),
         IndexModel([("verification_token", ASCENDING)], name="verification_token", sparse=True),
+        IndexModel([("verification_expires_at", ASCENDING)], expireAfterSeconds=0, name="verification_expires_ttl"),
     ],
     "employees": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),

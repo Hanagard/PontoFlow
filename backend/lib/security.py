@@ -86,6 +86,9 @@ async def get_current_user(request: Request) -> UserContext:
     user = await db.users.find_one({"id": payload.get("sub"), "status": "ativo"})
     if not user:
         raise HTTPException(status_code=401, detail="Sessão inválida ou expirada.")
+    company = await db.companies.find_one({"id": user["company_id"]}, {"status": 1})
+    if user.get("role") != "super_admin" and company and company.get("status") == "inativa":
+        raise HTTPException(status_code=403, detail="A empresa está inativa. Procure o suporte.")
     return UserContext(
         id=user["id"],
         company_id=user["company_id"],
