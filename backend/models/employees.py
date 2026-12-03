@@ -21,6 +21,7 @@ class EmployeeCreate(BaseModel):
     hired_at: str | None = None  # YYYY-MM-DD
     # Optional login creation in the same transaction of the employee creation flow.
     create_login: bool = False
+    access_role: Literal["admin", "gestor", "funcionario"] = "funcionario"
     login_password: str | None = Field(default=None, min_length=12, max_length=72)
 
 
@@ -40,6 +41,7 @@ class EmployeeOut(BaseModel):
     id: str
     company_id: str
     user_id: str | None = None
+    access_role: str = "funcionario"
     name: str
     cpf: str
     cpf_masked: str
