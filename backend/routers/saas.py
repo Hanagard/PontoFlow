@@ -36,6 +36,16 @@ class PlanIn(BaseModel):
     monthly_price: Decimal = Field(ge=0, le=1000000, max_digits=10, decimal_places=2)
     features: list[str] = Field(default_factory=list, max_length=30)
     active: bool = True
+    # Read old clients during rollout; commercial plans no longer have employee ranges.
+    min_employees: int | None = Field(default=None, ge=0)
+    max_employees: int | None = Field(default=None, ge=0)
+
+
+def _requested_employee_limit(payload: PlanIn) -> int | None:
+    if "employee_limit" in payload.model_fields_set:
+        return payload.employee_limit
+    return payload.max_employees
+
 
 class QuoteRequestIn(BaseModel):
     company_name: str = Field(min_length=2, max_length=120)
@@ -176,6 +186,9 @@ def _plan_out(doc: dict) -> dict:
         "id": doc["id"],
         "name": doc.get("name", ""),
         "employee_limit": employee_limit_for(doc),
+        # Transitional aliases for clients that loaded the previous bundle.
+        "min_employees": 0,
+        "max_employees": employee_limit_for(doc),
         "monthly_price": float(doc.get("monthly_price", 0)),
         "features": doc.get("features") or [],
         "active": doc.get("active", True),
@@ -197,7 +210,7 @@ async def create_plan(payload: PlanIn, request: Request, user: UserContext = Dep
     doc = {
         "id": uuid.uuid4().hex,
         "name": payload.name.strip(),
-        "employee_limit": payload.employee_limit,
+        "employee_limit": _requested_employee_limit(payload),
         "monthly_price": float(payload.monthly_price),
         "features": features,
         "active": payload.active,
@@ -222,16 +235,17 @@ async def update_plan(plan_id: str, payload: PlanIn, request: Request, user: Use
     doc = await db.saas_plans.find_one({"id": plan_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Plano não encontrado.")
-    if payload.employee_limit is not None:
+    new_limit = _requested_employee_limit(payload)
+    if new_limit is not None:
         companies = await db.companies.find({"plan_id": plan_id}, {"id": 1}).to_list(1000)
         for company in companies:
             active_count = await db.employees.count_documents({"company_id": company["id"], "status": "ativo"})
-            if active_count > payload.employee_limit:
+            if active_count > new_limit:
                 raise HTTPException(status_code=409, detail="O novo limite é menor que a equipe ativa de uma empresa vinculada.")
     features = list(dict.fromkeys(feature.strip() for feature in payload.features if feature.strip()))
     changes = {
         "name": payload.name.strip(),
-        "employee_limit": payload.employee_limit,
+        "employee_limit": new_limit,
         "monthly_price": float(payload.monthly_price),
         "features": features,
         "active": payload.active,
