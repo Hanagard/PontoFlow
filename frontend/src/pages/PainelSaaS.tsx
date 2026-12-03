@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Users, Tags, Search, Plus, Pencil, ShieldCheck, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -28,7 +29,10 @@ const emptyPlan = { name: "", min_employees: "0", max_employees: "10", monthly_p
 
 export default function PainelSaaS() {
   const cache = useQueryClient();
-  const [tab, setTab] = useState(window.location.hash === "#employees" ? "employees" : window.location.hash === "#plans" ? "plans" : "overview");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tab = location.hash === "#employees" ? "employees" : location.hash === "#plans" ? "plans" : location.hash === "#quotes" ? "quotes" : "overview";
+  const selectTab = (value: string) => navigate(value === "overview" ? "/saas#companies" : `/saas#${value}`, { replace: true });
   const [search, setSearch] = useState("");
   const [companyOpen, setCompanyOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
@@ -91,7 +95,7 @@ export default function PainelSaaS() {
         <KpiCard label="Planos" value={overview.data?.plans ?? "—"} hint="Faixas de cobrança" tone="info" />
         <KpiCard label="Sem plano" value={(companies.data ?? []).filter((c) => !c.plan_id).length} hint="Empresas sem faixa atribuída" tone="warn" />
       </div>
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab} onValueChange={selectTab}>
         <TabsList className="w-full justify-start sm:w-fit"><TabsTrigger value="overview"><Building2 className="size-4" /> Empresas</TabsTrigger><TabsTrigger value="employees"><Users className="size-4" /> Funcionários</TabsTrigger><TabsTrigger value="plans"><Tags className="size-4" /> Planos</TabsTrigger><TabsTrigger value="quotes"><FileText className="size-4" /> Orçamentos {quoteRequests.data?.length ? `(${quoteRequests.data.length})` : ""}</TabsTrigger></TabsList>
         <TabsContent value="overview" id="companies" className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">Empresas cadastradas</h3><p className="text-sm text-muted-foreground">Cadastro e acompanhamento dos clientes.</p></div><div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar empresa" value={search} onChange={(e) => setSearch(e.target.value)} /></div><Button onClick={() => openCompany()}><Plus /> Nova empresa</Button></div></div>
