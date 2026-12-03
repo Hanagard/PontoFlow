@@ -1,4 +1,6 @@
 """Business-size levels and tenant plan-capacity helpers."""
+from fastapi import HTTPException
+
 from lib.db import db
 from lib.timeutil import now_utc
 
@@ -64,7 +66,6 @@ async def ensure_employee_capacity(company_id: str, additional_active: int = 1) 
         return
     active = await db.employees.count_documents({"company_id": company_id, "status": "ativo"})
     if active + additional_active > limit:
-        from fastapi import HTTPException
         raise HTTPException(
             status_code=409,
             detail=f"O plano contratado permite até {limit} funcionários ativos. Faça upgrade para cadastrar mais.",
