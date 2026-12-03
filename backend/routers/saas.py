@@ -5,6 +5,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from lib.audit import AuditActor, write_audit
+from lib.company_levels import company_level_for, employee_limit_for, sync_company_metrics
 from lib.db import db
 from lib.security import UserContext, client_ip, hash_password, require_roles
 from lib.timeutil import now_utc
@@ -31,9 +32,9 @@ class CompanyUpdate(BaseModel):
 
 class PlanIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
-    min_employees: int = Field(ge=0)
-    max_employees: int | None = Field(default=None, ge=0)
+    employee_limit: int | None = Field(default=None, ge=1)
     monthly_price: Decimal = Field(ge=0, le=1000000, max_digits=10, decimal_places=2)
+    features: list[str] = Field(default_factory=list, max_length=30)
     active: bool = True
 
 class QuoteRequestIn(BaseModel):
@@ -50,8 +51,27 @@ class QuoteRequestIn(BaseModel):
 class QuoteRequestUpdate(BaseModel):
     status: str = Field(pattern="^(novo|em_atendimento|respondido|arquivado)$")
 
-def _company_out(doc: dict, count: int, active: int, admins: list[dict]) -> dict:
-    return {"id": doc["id"], "name": doc.get("name", ""), "cnpj": doc.get("cnpj"), "timezone": doc.get("timezone", "America/Belem"), "status": doc.get("status", "ativa"), "created_at": doc.get("created_at"), "employee_count": count, "active_employee_count": active, "plan_id": doc.get("plan_id"), "admin_name": admins[0].get("name") if admins else None, "admin_email": admins[0].get("email") if admins else None}
+def _company_out(doc: dict, metrics: dict, admins: list[dict]) -> dict:
+    level = metrics["company_level_details"]
+    return {
+        "id": doc["id"], "company_id": doc["id"],
+        "name": doc.get("name", ""), "company_name": doc.get("name", ""),
+        "cnpj": doc.get("cnpj"), "timezone": doc.get("timezone", "America/Belem"),
+        "status": doc.get("status", "ativa"), "company_status": doc.get("status", "ativa"),
+        "created_at": doc.get("created_at"),
+        "employee_count": metrics["employee_count"],
+        "active_employee_count": metrics["active_employee_count"],
+        "company_level": metrics["company_level"],
+        "company_level_key": metrics["company_level_key"],
+        "company_level_min_employees": level["min_employees"],
+        "company_level_max_employees": level["max_employees"],
+        "company_level_description": level["description"],
+        "employee_limit": metrics["employee_limit"],
+        "subscription_plan": metrics["subscription_plan"],
+        "plan_id": doc.get("plan_id"),
+        "admin_name": admins[0].get("name") if admins else None,
+        "admin_email": admins[0].get("email") if admins else None,
+    }
 
 @router.post("/quote-requests", status_code=201)
 async def create_quote_request(payload: QuoteRequestIn, request: Request):
@@ -95,10 +115,9 @@ async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER
     docs = await db.companies.find(query).sort("created_at", -1).to_list(1000)
     result = []
     for doc in docs:
-        count = await db.employees.count_documents({"company_id": doc["id"]})
-        active = await db.employees.count_documents({"company_id": doc["id"], "status": "ativo"})
+        metrics = await sync_company_metrics(doc["id"])
         admins = await db.users.find({"company_id": doc["id"], "role": "admin"}).sort("created_at", 1).to_list(1)
-        result.append(_company_out(doc, count, active, admins))
+        result.append(_company_out(doc, metrics, admins))
     return result
 
 @router.post("/companies", status_code=201)
@@ -106,12 +125,13 @@ async def create_company(payload: CompanyCreate, request: Request, user: UserCon
     email = str(payload.admin_email).lower().strip()
     if await db.users.find_one({"email": email}): raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     company_id = uuid.uuid4().hex
-    doc = {"id": company_id, "name": payload.name.strip(), "cnpj": payload.cnpj or None, "timezone": payload.timezone, "status": "ativa", "created_at": now_utc()}
+    doc = {"id": company_id, "name": payload.name.strip(), "cnpj": payload.cnpj or None, "timezone": payload.timezone, "status": "ativa", "plan_id": None, "created_at": now_utc()}
     await db.companies.insert_one(dict(doc))
     admin = {"id": uuid.uuid4().hex, "company_id": company_id, "name": payload.admin_name.strip(), "email": email, "password_hash": hash_password(payload.admin_password), "role": "admin", "employee_id": None, "status": "ativo", "created_at": now_utc()}
     await db.users.insert_one(admin)
+    metrics = await sync_company_metrics(company_id)
     await write_audit(company_id=company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_CRIADA", resource="company", resource_id=company_id, after={"name": doc["name"], "admin_email": email}, ip=client_ip(request))
-    return _company_out(doc, 0, 0, [admin])
+    return _company_out(doc, metrics, [admin])
 
 @router.patch("/companies/{company_id}")
 async def update_company(company_id: str, payload: CompanyUpdate, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
@@ -127,16 +147,16 @@ async def update_company(company_id: str, payload: CompanyUpdate, request: Reque
         if not plan.get("active", True):
             raise HTTPException(status_code=400, detail="Não é possível vincular um plano inativo.")
         active_count = await db.employees.count_documents({"company_id": company_id, "status": "ativo"})
-        if plan.get("max_employees") is not None and active_count > int(plan["max_employees"]):
+        employee_limit = employee_limit_for(plan)
+        if employee_limit is not None and active_count > employee_limit:
             raise HTTPException(status_code=409, detail="A equipe ativa excede o limite deste plano.")
     changes["updated_at"] = now_utc()
     await db.companies.update_one({"id": company_id}, {"$set": changes})
     await write_audit(company_id=company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_ATUALIZADA", resource="company", resource_id=company_id, before={k: doc.get(k) for k in changes}, after=changes, ip=client_ip(request))
     updated = {**doc, **changes}
-    count = await db.employees.count_documents({"company_id": company_id})
-    active = await db.employees.count_documents({"company_id": company_id, "status": "ativo"})
+    metrics = await sync_company_metrics(company_id)
     admins = await db.users.find({"company_id": company_id, "role": "admin"}).sort("created_at", 1).to_list(1)
-    return _company_out(updated, count, active, admins)
+    return _company_out(updated, metrics, admins)
 
 @router.get("/employees")
 async def list_employees(q: str | None = None, user: UserContext = Depends(SUPER_ADMIN)):
@@ -151,51 +171,87 @@ def _mask_cpf(cpf: str) -> str:
     digits = "".join(c for c in cpf if c.isdigit())
     return f"***.***.{digits[6:9]}-**" if len(digits) == 11 else "***"
 
+def _plan_out(doc: dict) -> dict:
+    return {
+        "id": doc["id"],
+        "name": doc.get("name", ""),
+        "employee_limit": employee_limit_for(doc),
+        "monthly_price": float(doc.get("monthly_price", 0)),
+        "features": doc.get("features", []),
+        "active": doc.get("active", True),
+        "created_at": doc.get("created_at"),
+        "updated_at": doc.get("updated_at"),
+    }
+
+
 @router.get("/plans")
 async def list_plans(user: UserContext = Depends(SUPER_ADMIN)):
-    return await db.saas_plans.find({}).sort("min_employees", 1).to_list(500)
-
-async def _validate_plan_range(payload: PlanIn, exclude_id: str | None = None) -> None:
-    if not payload.active:
-        return
-    existing = await db.saas_plans.find({"active": True}).to_list(500)
-    new_min = payload.min_employees
-    new_max = payload.max_employees if payload.max_employees is not None else float("inf")
-    for plan in existing:
-        if plan.get("id") == exclude_id:
-            continue
-        old_min = int(plan.get("min_employees", 0))
-        old_max = plan.get("max_employees")
-        old_max = int(old_max) if old_max is not None else float("inf")
-        if new_min <= old_max and old_min <= new_max:
-            raise HTTPException(status_code=409, detail="As faixas de funcionários não podem se sobrepor a outro plano ativo.")
+    docs = await db.saas_plans.find({}).sort("name", 1).to_list(500)
+    return [_plan_out(doc) for doc in docs]
 
 
 @router.post("/plans", status_code=201)
 async def create_plan(payload: PlanIn, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
-    if payload.max_employees is not None and payload.max_employees < payload.min_employees:
-        raise HTTPException(status_code=400, detail="O limite final deve ser maior que o inicial.")
-    await _validate_plan_range(payload)
-    doc = {"id": uuid.uuid4().hex, **payload.model_dump(), "created_at": now_utc(), "updated_at": now_utc()}
-    doc["monthly_price"] = float(payload.monthly_price)
+    now = now_utc()
+    features = list(dict.fromkeys(feature.strip() for feature in payload.features if feature.strip()))
+    doc = {
+        "id": uuid.uuid4().hex,
+        "name": payload.name.strip(),
+        "employee_limit": payload.employee_limit,
+        "monthly_price": float(payload.monthly_price),
+        "features": features,
+        "active": payload.active,
+        "created_at": now,
+        "updated_at": now,
+    }
     await db.saas_plans.insert_one(dict(doc))
-    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_ATUALIZADA", resource="saas_plan", resource_id=doc["id"], after={"name": doc["name"], "monthly_price": str(doc["monthly_price"])}, ip=client_ip(request))
-    return {**doc, "monthly_price": float(doc["monthly_price"])}
+    await write_audit(
+        company_id=user.company_id,
+        actor=AuditActor(id=user.id, name=user.name, role=user.role),
+        action="PLANO_CRIADO",
+        resource="saas_plan",
+        resource_id=doc["id"],
+        after={"name": doc["name"], "employee_limit": doc["employee_limit"], "monthly_price": str(doc["monthly_price"]), "features": features},
+        ip=client_ip(request),
+    )
+    return _plan_out(doc)
+
 
 @router.patch("/plans/{plan_id}")
 async def update_plan(plan_id: str, payload: PlanIn, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
-    if payload.max_employees is not None and payload.max_employees < payload.min_employees:
-        raise HTTPException(status_code=400, detail="O limite final deve ser maior que o inicial.")
     doc = await db.saas_plans.find_one({"id": plan_id})
-    if not doc: raise HTTPException(status_code=404, detail="Plano não encontrado.")
-    await _validate_plan_range(payload, exclude_id=plan_id)
-    changes = payload.model_dump()
-    changes["monthly_price"] = float(payload.monthly_price)
-    changes["updated_at"] = now_utc()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Plano não encontrado.")
+    if payload.employee_limit is not None:
+        companies = await db.companies.find({"plan_id": plan_id}, {"id": 1}).to_list(1000)
+        for company in companies:
+            active_count = await db.employees.count_documents({"company_id": company["id"], "status": "ativo"})
+            if active_count > payload.employee_limit:
+                raise HTTPException(status_code=409, detail="O novo limite é menor que a equipe ativa de uma empresa vinculada.")
+    features = list(dict.fromkeys(feature.strip() for feature in payload.features if feature.strip()))
+    changes = {
+        "name": payload.name.strip(),
+        "employee_limit": payload.employee_limit,
+        "monthly_price": float(payload.monthly_price),
+        "features": features,
+        "active": payload.active,
+        "updated_at": now_utc(),
+    }
     await db.saas_plans.update_one({"id": plan_id}, {"$set": changes})
-    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_ATUALIZADA", resource="saas_plan", resource_id=plan_id, before={k: doc.get(k) for k in changes}, after={**changes, "monthly_price": str(changes["monthly_price"])}, ip=client_ip(request))
-    return {**doc, **changes, "monthly_price": float(changes["monthly_price"])}
-
+    companies = await db.companies.find({"plan_id": plan_id}, {"id": 1}).to_list(1000)
+    for company in companies:
+        await sync_company_metrics(company["id"])
+    await write_audit(
+        company_id=user.company_id,
+        actor=AuditActor(id=user.id, name=user.name, role=user.role),
+        action="PLANO_ATUALIZADO",
+        resource="saas_plan",
+        resource_id=plan_id,
+        before={key: doc.get(key) for key in changes},
+        after=changes,
+        ip=client_ip(request),
+    )
+    return _plan_out({**doc, **changes})
 
 
 @router.delete("/quote-requests/{quote_id}", status_code=204)
