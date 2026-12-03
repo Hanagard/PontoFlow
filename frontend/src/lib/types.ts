@@ -85,6 +85,7 @@ export interface Employee {
   id: string;
   company_id: string;
   user_id: string | null;
+  access_role: string;
   name: string;
   cpf: string;
   cpf_masked: string;
