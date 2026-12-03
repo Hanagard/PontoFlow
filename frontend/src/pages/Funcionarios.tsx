@@ -236,6 +236,7 @@ export default function Funcionarios() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
+                  <TableHead>Perfil</TableHead>
                   <TableHead>Matrícula</TableHead>
                   <TableHead>CPF</TableHead>
                   <TableHead>Cargo</TableHead>
@@ -249,6 +250,7 @@ export default function Funcionarios() {
                 {data.map((employee) => (
                   <TableRow key={employee.id} data-testid="employee-row">
                     <TableCell className="font-semibold">{employee.name}</TableCell>
+                    <TableCell>{employee.access_role === "admin" ? "Administrador" : employee.access_role === "gestor" ? "Gestor" : "Funcionário"}</TableCell>
                     <TableCell className="font-mono">{employee.matricula}</TableCell>
                     <TableCell className="font-mono text-muted-foreground" data-testid="employee-row-cpf">{employee.cpf_masked}</TableCell>
                     <TableCell>{employee.cargo ?? "—"}</TableCell>
