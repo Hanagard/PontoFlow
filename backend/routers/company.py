@@ -42,7 +42,7 @@ async def _profile(company: dict) -> dict:
             "name": plan_doc.get("name", ""),
             "monthly_price": float(plan_doc.get("monthly_price", 0)),
             "employee_limit": metrics["employee_limit"],
-            "features": plan_doc.get("features", []),
+            "features": plan_doc.get("features") or [],
         }
     level = metrics["company_level_details"]
     return {
