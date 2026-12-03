@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from lib.audit import AuditActor, write_audit
+from lib.company_levels import ensure_employee_capacity, sync_company_metrics
 from lib.db import db
 from lib.security import UserContext, client_ip, get_current_user, hash_password, require_roles
 from lib.timeutil import now_utc
@@ -26,6 +27,7 @@ async def _out(doc: dict) -> EmployeeOut:
         id=doc["id"],
         company_id=doc["company_id"],
         user_id=doc.get("user_id"),
+        access_role=doc.get("access_role", "funcionario"),
         name=doc["name"],
         cpf=cpf_masked(doc.get("cpf", "")),  # full CPF never leaves the backend (§7/§20)
         cpf_masked=cpf_masked(doc.get("cpf", "")),
@@ -76,6 +78,8 @@ async def get_employee(employee_id: str, user: UserContext = Depends(get_current
 
 @router.post("", response_model=EmployeeOut, status_code=201)
 async def create_employee(payload: EmployeeCreate, request: Request, user: UserContext = Depends(require_roles(*ADMINS))):
+    if payload.status == "ativo":
+        await ensure_employee_capacity(user.company_id)
     digits = cpf_digits(payload.cpf)
     if not cpf_valid(digits):
         raise HTTPException(status_code=400, detail="CPF inválido.")
@@ -93,6 +97,7 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
         "id": employee_id,
         "company_id": user.company_id,
         "user_id": None,
+        "access_role": payload.access_role,
         "name": payload.name.strip(),
         "cpf": digits,
         "matricula": payload.matricula.strip(),
@@ -120,7 +125,7 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
                 "name": doc["name"],
                 "email": doc["email"],
                 "password_hash": hash_password(payload.login_password),
-                "role": "funcionario",
+                "role": payload.access_role,
                 "employee_id": employee_id,
                 "status": "ativo",
                 "created_at": now_utc(),
@@ -129,6 +134,7 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
         doc["user_id"] = user_id
 
     await db.employees.insert_one(dict(doc))
+    await sync_company_metrics(user.company_id)
     await write_audit(
         company_id=user.company_id,
         actor=AuditActor(id=user.id, name=user.name, role=user.role),
@@ -150,6 +156,8 @@ async def update_employee(
     if not doc:
         raise HTTPException(status_code=404, detail="Funcionário não encontrado.")
     changes = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
+    if changes.get("status") == "ativo" and doc.get("status") != "ativo":
+        await ensure_employee_capacity(user.company_id)
     if changes.get("schedule_id") and not await db.work_schedules.find_one(
         {"id": changes["schedule_id"], "company_id": user.company_id}
     ):
@@ -159,6 +167,12 @@ async def update_employee(
     before = {k: doc.get(k) for k in changes}
     changes["updated_at"] = now_utc()
     await db.employees.update_one({"id": employee_id, "company_id": user.company_id}, {"$set": changes})
+    if "status" in changes and doc.get("user_id"):
+        await db.users.update_one(
+            {"id": doc["user_id"], "company_id": user.company_id},
+            {"$set": {"status": changes["status"]}},
+        )
+    await sync_company_metrics(user.company_id)
     await write_audit(
         company_id=user.company_id,
         actor=AuditActor(id=user.id, name=user.name, role=user.role),
