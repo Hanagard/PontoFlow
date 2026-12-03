@@ -97,7 +97,7 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
         "id": employee_id,
         "company_id": user.company_id,
         "user_id": None,
-        "access_role": payload.access_role,
+        "access_role": payload.access_role if payload.create_login else "funcionario",
         "name": payload.name.strip(),
         "cpf": digits,
         "matricula": payload.matricula.strip(),
