@@ -79,7 +79,7 @@ async def signup(payload: SignupIn, request: Request):
         raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     company_id, user_id, token = uuid.uuid4().hex, uuid.uuid4().hex, secrets.token_urlsafe(32)
     created = now_utc()
-    await db.companies.insert_one({"id": company_id, "name": payload.company_name.strip(), "cnpj": None, "timezone": payload.timezone, "status": "pendente_email", "signup_expires_at": created + timedelta(hours=24), "created_at": created})
+    await db.companies.insert_one({"id": company_id, "name": payload.company_name.strip(), "cnpj": None, "timezone": payload.timezone, "status": "pendente_email", "employee_count": 0, "active_employee_count": 0, "company_level": "Starter", "company_level_key": "starter", "employee_limit": None, "subscription_plan": None, "signup_expires_at": created + timedelta(hours=24), "created_at": created})
     try:
         await db.users.insert_one({"id": user_id, "company_id": company_id, "name": payload.name.strip(), "email": email, "password_hash": hash_password(payload.password), "role": "admin", "employee_id": None, "status": "pendente_email", "verification_token": token, "verification_expires_at": created + timedelta(hours=24), "created_at": created})
         send_verification_email(email, token)
@@ -132,7 +132,7 @@ async def bootstrap_super_admin(payload: BootstrapAdminIn, response: Response):
         await db.system_state.update_one({"_id": "super_admin_bootstrap"}, {"$set": {"status": "complete"}})
         raise HTTPException(status_code=409, detail="Já existe um super admin.")
     user_id, company_id = uuid.uuid4().hex, "pontoflow-platform"
-    await db.companies.update_one({"id": company_id}, {"$setOnInsert": {"id": company_id, "name": "Ponto Flow", "timezone": "America/Belem", "status": "ativa", "created_at": now_utc()}}, upsert=True)
+    await db.companies.update_one({"id": company_id}, {"$setOnInsert": {"id": company_id, "name": "Ponto Flow", "timezone": "America/Belem", "status": "ativa", "employee_count": 0, "active_employee_count": 0, "company_level": "Starter", "company_level_key": "starter", "employee_limit": None, "subscription_plan": None, "created_at": now_utc()}}, upsert=True)
     email = str(payload.email).lower().strip()
     await db.users.insert_one({"id": user_id, "company_id": company_id, "name": payload.name.strip(), "email": email, "password_hash": hash_password(payload.password), "role": "super_admin", "employee_id": None, "status": "ativo", "created_at": now_utc()})
     await db.system_state.update_one({"_id": "super_admin_bootstrap"}, {"$set": {"status": "complete"}, "$unset": {"claimed_at": ""}})
