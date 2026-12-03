@@ -165,7 +165,7 @@ async def list_employees(q: str | None = None, user: UserContext = Depends(SUPER
     docs = await db.employees.find(query).sort("name", 1).to_list(2000)
     company_docs = await db.companies.find({}).to_list(1000)
     names = {c["id"]: c.get("name", "") for c in company_docs}
-    return [{"id": d["id"], "company_id": d["company_id"], "company_name": names.get(d["company_id"], ""), "name": d.get("name", ""), "cpf_masked": _mask_cpf(d.get("cpf", "")), "matricula": d.get("matricula", ""), "email": d.get("email"), "cargo": d.get("cargo"), "department": d.get("department"), "status": d.get("status", "ativo"), "created_at": d.get("created_at")} for d in docs]
+    return [{"id": d["id"], "company_id": d["company_id"], "company_name": names.get(d["company_id"], ""), "name": d.get("name", ""), "cpf_masked": _mask_cpf(d.get("cpf", "")), "matricula": d.get("matricula", ""), "email": d.get("email"), "cargo": d.get("cargo"), "department": d.get("department"), "status": d.get("status", "ativo"), "access_role": d.get("access_role", "funcionario"), "created_at": d.get("created_at")} for d in docs]
 
 def _mask_cpf(cpf: str) -> str:
     digits = "".join(c for c in cpf if c.isdigit())
