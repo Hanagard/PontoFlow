@@ -53,3 +53,19 @@ async def sync_company_metrics(company_id: str) -> dict:
         {"$set": {**metrics, "metrics_updated_at": now_utc()}},
     )
     return {**metrics, "company_level_details": level}
+
+async def ensure_employee_capacity(company_id: str, additional_active: int = 1) -> None:
+    company = await db.companies.find_one({"id": company_id}, {"plan_id": 1})
+    if not company or not company.get("plan_id"):
+        return
+    plan = await db.saas_plans.find_one({"id": company["plan_id"]})
+    limit = employee_limit_for(plan)
+    if limit is None:
+        return
+    active = await db.employees.count_documents({"company_id": company_id, "status": "ativo"})
+    if active + additional_active > limit:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=409,
+            detail=f"O plano contratado permite até {limit} funcionários ativos. Faça upgrade para cadastrar mais.",
+        )
