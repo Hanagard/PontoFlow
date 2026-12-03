@@ -29,6 +29,7 @@ interface FormState {
   hired_at: string;
   create_login: boolean;
   login_password: string;
+  access_role: "admin" | "gestor" | "funcionario";
 }
 
 const EMPTY_FORM: FormState = {
@@ -43,6 +44,7 @@ const EMPTY_FORM: FormState = {
   hired_at: "",
   create_login: false,
   login_password: "",
+  access_role: "funcionario",
 };
 
 export default function Funcionarios() {
@@ -78,6 +80,7 @@ export default function Funcionarios() {
         schedule_id: form.schedule_id || null,
         hired_at: form.hired_at || null,
         create_login: form.create_login,
+        access_role: form.create_login ? form.access_role : "funcionario",
         login_password: form.create_login ? form.login_password : null,
       }),
     onSuccess: (employee) => {
@@ -191,6 +194,7 @@ export default function Funcionarios() {
                     <Label htmlFor="f-login">Criar acesso ao sistema para este funcionário</Label>
                   </div>
                   {form.create_login ? (
+                    <div className="space-y-3"><div className="space-y-1.5"><Label htmlFor="f-role">Perfil de acesso</Label><Select value={form.access_role} onValueChange={(value: "admin" | "gestor" | "funcionario") => setForm({ ...form, access_role: value })}><SelectTrigger id="f-role"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="funcionario">Funcionário</SelectItem><SelectItem value="gestor">Gestor</SelectItem><SelectItem value="admin">Administrador da empresa</SelectItem></SelectContent></Select></div>
                     <div className="space-y-1.5">
                       <Label htmlFor="f-password">Senha inicial (mínimo 12 caracteres)</Label>
                       <Input
