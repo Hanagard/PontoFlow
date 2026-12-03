@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from lib.audit import AuditActor, write_audit
+from lib.company_levels import sync_company_metrics
 from lib.db import db
 from lib.security import UserContext, client_ip, require_roles
 from lib.timeutil import now_utc
@@ -33,26 +34,36 @@ def _cnpj_digits(value: str | None) -> str | None:
 
 async def _profile(company: dict) -> dict:
     company_id = company["id"]
-    total = await db.employees.count_documents({"company_id": company_id})
-    active = await db.employees.count_documents({"company_id": company_id, "status": "ativo"})
-    plan_doc = None
-    if company.get("plan_id"):
-        plan_doc = await db.saas_plans.find_one({"id": company["plan_id"]})
+    metrics = await sync_company_metrics(company_id)
+    plan_doc = await db.saas_plans.find_one({"id": company["plan_id"]}) if company.get("plan_id") else None
     plan = None
     if plan_doc:
         plan = {
             "name": plan_doc.get("name", ""),
             "monthly_price": float(plan_doc.get("monthly_price", 0)),
+            "employee_limit": metrics["employee_limit"],
+            "features": plan_doc.get("features", []),
         }
+    level = metrics["company_level_details"]
     return {
         "id": company["id"],
+        "company_id": company["id"],
         "name": company.get("name", ""),
+        "company_name": company.get("name", ""),
         "cnpj": company.get("cnpj"),
         "timezone": company.get("timezone", "America/Belem"),
         "status": company.get("status", "ativa"),
+        "company_status": company.get("status", "ativa"),
         "created_at": company.get("created_at"),
-        "employee_count": total,
-        "active_employee_count": active,
+        "employee_count": metrics["employee_count"],
+        "active_employee_count": metrics["active_employee_count"],
+        "company_level": metrics["company_level"],
+        "company_level_key": metrics["company_level_key"],
+        "company_level_min_employees": level["min_employees"],
+        "company_level_max_employees": level["max_employees"],
+        "company_level_description": level["description"],
+        "employee_limit": metrics["employee_limit"],
+        "subscription_plan": metrics["subscription_plan"],
         "plan": plan,
     }
 
