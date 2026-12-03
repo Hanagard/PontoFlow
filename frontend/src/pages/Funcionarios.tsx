@@ -207,6 +207,7 @@ export default function Funcionarios() {
                       />
                       <p className="text-xs text-muted-foreground">O acesso usará o e-mail informado acima.</p>
                     </div>
+                    </div>
                   ) : null}
                 </div>
               </div>
