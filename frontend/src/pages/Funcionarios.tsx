@@ -194,7 +194,7 @@ export default function Funcionarios() {
                     <Label htmlFor="f-login">Criar acesso ao sistema para este funcionário</Label>
                   </div>
                   {form.create_login ? (
-                    <div className="space-y-3"><div className="space-y-1.5"><Label htmlFor="f-role">Perfil de acesso</Label><Select value={form.access_role} onValueChange={(value: "admin" | "gestor" | "funcionario") => setForm({ ...form, access_role: value })}><SelectTrigger id="f-role"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="funcionario">Funcionário</SelectItem><SelectItem value="gestor">Gestor</SelectItem><SelectItem value="admin">Administrador da empresa</SelectItem></SelectContent></Select></div>
+                    <div className="space-y-3"><div className="space-y-1.5"><Label htmlFor="f-role">Perfil de acesso</Label><Select value={form.access_role} onValueChange={(value: string) => setForm({ ...form, access_role: value as FormState["access_role"] })}><SelectTrigger id="f-role"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="funcionario">Funcionário</SelectItem><SelectItem value="gestor">Gestor</SelectItem><SelectItem value="admin">Administrador da empresa</SelectItem></SelectContent></Select></div>
                     <div className="space-y-1.5">
                       <Label htmlFor="f-password">Senha inicial (mínimo 12 caracteres)</Label>
                       <Input
