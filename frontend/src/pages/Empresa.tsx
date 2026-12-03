@@ -13,7 +13,7 @@ import { ErrorBlock, LoadingBlock, errorMessage } from "@/components/States";
 type CompanyProfile = {
   id: string; name: string; cnpj: string | null; timezone: string; status: string;
   created_at: string | null; employee_count: number; active_employee_count: number;
-  plan: null | { id: string; name: string; min_employees: number; max_employees: number | null; monthly_price: number };
+  plan: null | { name: string; monthly_price: number };
 };
 const zones = ["America/Fortaleza", "America/Sao_Paulo", "America/Belem", "America/Manaus", "America/Rio_Branco", "UTC"];
 const money = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
