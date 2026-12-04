@@ -87,6 +87,22 @@ export default function Login() {
               <LockKeyhole className="size-4 text-emerald-400" aria-hidden="true" /> Sessão em cookie httpOnly
             </li>
           </ul>
+
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-950/70 shadow-2xl shadow-black/20">
+            <video
+              className="aspect-video w-full object-cover"
+              src="/pontoflow-animacao.mp4"
+              autoPlay
+              muted
+              loop
+              playsInline
+              controls
+              preload="metadata"
+              aria-label="Apresentação em vídeo do PontoFlow"
+            >
+              Seu navegador não oferece suporte à reprodução de vídeo.
+            </video>
+          </div>
         </div>
         <p className="relative text-xs text-slate-500">Jornada registrada conforme a configuração da empresa.</p>
       </aside>
