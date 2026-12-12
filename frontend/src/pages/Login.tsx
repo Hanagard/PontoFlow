@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/components/States";
+import { LogoMark } from "@/components/Logo";
 
 const DEMO = [
   { label: "Administrador", email: "admin@pontoflow.com.br", testId: "quick-login-admin-btn" },
@@ -62,7 +63,7 @@ export default function Login() {
       <aside className="relative flex flex-col justify-between overflow-hidden bg-[#0f172a] p-8 text-white lg:p-12">
         <div className="pointer-events-none absolute -left-20 bottom-0 size-80 rounded-full bg-emerald-500/10 blur-3xl" aria-hidden="true" />
         <div className="relative flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-xl bg-emerald-500 font-mono text-sm font-bold text-emerald-950">PF</span>
+          <LogoMark className="h-9 w-auto text-white" />
           <span className="text-lg font-extrabold tracking-tight">PontoFlow</span>
         </div>
         <div className="relative my-10 max-w-md space-y-5 lg:my-0">

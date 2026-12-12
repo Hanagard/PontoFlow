@@ -8,6 +8,7 @@ import { ROLE_LABELS, isManager, useMe } from "@/hooks/useMe";
 import { endSession } from "@/lib/session";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { LogoMark } from "@/components/Logo";
 import type { Alerts, Me } from "@/lib/types";
 
 interface NavItem { to: string; label: string; icon: typeof Clock; badge?: "alerts"; }
@@ -45,7 +46,7 @@ function NavLinks({ me, alertCount, onNavigate }: { me: Me | undefined; alertCou
   })}</nav>;
 }
 
-function Brand() { return <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-sidebar-primary font-mono text-sm font-bold text-sidebar-primary-foreground">PF</span><span className="text-base font-extrabold tracking-tight text-sidebar-foreground">PontoFlow</span></div>; }
+function Brand() { return <div className="flex items-center gap-2.5"><LogoMark className="h-9 w-auto text-sidebar-foreground" /><span className="text-base font-extrabold tracking-tight text-sidebar-foreground">PontoFlow</span></div>; }
 
 export default function AppShell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle?: string }) {
   const { data: me } = useMe();
