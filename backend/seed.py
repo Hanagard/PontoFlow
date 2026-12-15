@@ -7,6 +7,7 @@ Safe to re-run — it clears only the demo company's documents, never other tena
 import asyncio
 import random
 import uuid
+import os
 from datetime import date, timedelta
 
 from lib.db import db, ensure_indexes
@@ -66,10 +67,18 @@ USERS = [
     {"id": "user-gestor", "name": "João Pereira", "email": "gestor@pontoflow.com.br", "role": "gestor", "employee_id": "emp-joao"},
     {"id": "user-maria", "name": "Maria Silva", "email": "maria.silva@pontoflow.com.br", "role": "funcionario", "employee_id": "emp-maria"},
 ]
-PASSWORD = "Ponto@2026"
+# Demo seed is opt-in and never runs in production. Use a unique temporary password.
+DEMO_SEED_ENABLED = os.environ.get("PONTOFLOW_ENABLE_DEMO_SEED", "").lower() == "true"
+DEMO_PASSWORD = os.environ.get("PONTOFLOW_DEMO_PASSWORD", "")
 
 
 async def main() -> None:
+    if os.environ.get("APP_ENV", "development").strip().lower() == "production":
+        raise RuntimeError("Demo seed is disabled in production.")
+    if not DEMO_SEED_ENABLED:
+        raise RuntimeError("Set PONTOFLOW_ENABLE_DEMO_SEED=true to explicitly enable disposable demo data.")
+    if len(DEMO_PASSWORD) < 16:
+        raise RuntimeError("Set PONTOFLOW_DEMO_PASSWORD to a unique password of at least 16 characters.")
     scope = {"company_id": COMPANY_ID}
     for collection in ("users", "employees", "work_schedules", "time_records", "time_adjustment_requests", "audit_logs"):
         await db[collection].delete_many(scope)
@@ -149,7 +158,7 @@ async def main() -> None:
     )
     await db.users.insert_many(
         [
-            {**u, "company_id": COMPANY_ID, "password_hash": hash_password(PASSWORD), "status": "ativo", "created_at": now_utc()}
+            {**u, "company_id": COMPANY_ID, "password_hash": hash_password(DEMO_PASSWORD), "status": "ativo", "created_at": now_utc()}
             for u in USERS
         ]
     )
@@ -253,7 +262,7 @@ async def main() -> None:
     )
 
     await ensure_indexes()
-    print(f"seed ok: {len(EMPLOYEES)} funcionários, {len(records)} registros, senha de todos: {PASSWORD}")
+    print(f"seed ok: {len(EMPLOYEES)} funcionários e {len(records)} registros. Credenciais definidas apenas por ambiente.")
 
 
 if __name__ == "__main__":
