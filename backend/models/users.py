@@ -1,4 +1,4 @@
-"""User (login) models — roles per §6: super_admin | admin | gestor | funcionario."""
+"""User (login) models — roles are changed only through a dedicated server-side operation."""
 
 from datetime import datetime
 from typing import Literal
@@ -13,7 +13,7 @@ Role = Literal["super_admin", "admin", "gestor", "funcionario"]
 class UserCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=12, max_length=72)
     role: Role
     employee_id: str | None = None
 
@@ -30,5 +30,9 @@ class UserOut(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    role: Role | None = None
+    # Profile/status updates intentionally cannot accept role or account type.
     status: Literal["ativo", "inativo"] | None = None
+
+
+class UserRoleUpdate(BaseModel):
+    role: Role
