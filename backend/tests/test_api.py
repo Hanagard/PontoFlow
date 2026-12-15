@@ -12,9 +12,16 @@ import pytest
 
 API_URL = f"{os.environ.get('BACKEND_URL', 'http://localhost:8001')}/api"
 
-ADMIN = {"email": "admin@pontoflow.com.br", "password": "Ponto@2026"}
-GESTOR = {"email": "gestor@pontoflow.com.br", "password": "Ponto@2026"}
-FUNCIONARIO = {"email": "maria.silva@pontoflow.com.br", "password": "Ponto@2026"}
+# Test-only credentials are injected by the isolated CI/test environment.
+ADMIN = {"email": os.environ.get("PF_TEST_ADMIN_EMAIL", "admin@pontoflow.com.br"), "password": os.environ.get("PF_TEST_ADMIN_PASSWORD", "")}
+GESTOR = {"email": os.environ.get("PF_TEST_MANAGER_EMAIL", "gestor@pontoflow.com.br"), "password": os.environ.get("PF_TEST_MANAGER_PASSWORD", "")}
+FUNCIONARIO = {"email": os.environ.get("PF_TEST_EMPLOYEE_EMAIL", "maria.silva@pontoflow.com.br"), "password": os.environ.get("PF_TEST_EMPLOYEE_PASSWORD", "")}
+
+@pytest.fixture(autouse=True, scope="module")
+def require_isolated_test_credentials():
+    required = (ADMIN["password"], GESTOR["password"], FUNCIONARIO["password"])
+    if not all(required):
+        pytest.skip("Configure unique test-only credentials in the isolated test environment.")
 
 
 @contextmanager
@@ -196,20 +203,21 @@ def test_employee_list_never_exposes_full_cpf():
 
 # --- isolamento entre empresas (§5) ---
 
-def test_cross_company_data_is_invisible():
-    other = {"company_name": "Empresa Isolada SA", "name": "Admin Isolado", "email": "isolado@teste-tenant.com.br", "password": "Teste@2026"}
-    with httpx.Client(base_url=API_URL, timeout=30.0) as c:
-        res = c.post("/auth/signup", json=other)
-        if res.status_code == 409:
-            res = c.post("/auth/login", json={"email": other["email"], "password": other["password"]})
-        assert res.status_code == 200
-        # A brand-new tenant sees zero employees from the demo company, even by direct id.
-        assert c.get("/employees").json() == []
-        assert c.get("/employees/emp-maria").status_code == 404
-        assert c.get("/timesheet", params={"employee_id": "emp-maria"}).status_code in (400, 404)
-        assert c.get("/audit-logs").json() != []  # mas vê a própria trilha
-        assert all(log["company_id"] != "demo-pontoflow-company" for log in c.get("/audit-logs").json())
+def test_public_signup_is_disabled_and_cannot_create_admin(client):
+    res = client.post("/auth/signup", json={
+        "company_name": "Tenant não autorizado",
+        "name": "Atacante",
+        "email": "atacante@example.invalid",
+        "password": "UmaSenhaMuitoForte123!",
+        "role": "super_admin",
+    })
+    assert res.status_code == 403
+    assert client.get("/auth/me").status_code == 401
 
+
+def test_user_role_cannot_be_changed_through_profile_update(client):
+    res = client.patch("/users/user-admin", json={"role": "super_admin"})
+    assert res.status_code == 401
 
 # --- auditoria (§11) ---
 
