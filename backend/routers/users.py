@@ -78,6 +78,11 @@ async def update_user(user_id: str, payload: UserUpdate, request: Request, user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
     if doc["id"] == user.id and payload.status == "inativo":
         raise HTTPException(status_code=400, detail="Você não pode desativar o seu próprio usuário.")
+    # Só o super_admin pode conceder o papel de super_admin ou alterar outro super_admin.
+    if payload.role == "super_admin" and user.role != "super_admin":
+        raise HTTPException(status_code=403, detail="Apenas o super administrador pode conceder o papel de super administrador.")
+    if doc.get("role") == "super_admin" and user.role != "super_admin":
+        raise HTTPException(status_code=403, detail="Apenas o super administrador pode alterar outro super administrador.")
     changes = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
     if not changes:
         return _out(doc)

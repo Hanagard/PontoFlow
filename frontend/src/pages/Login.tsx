@@ -17,7 +17,7 @@ const DEMO = [
   { label: "Gestor", email: "gestor@pontoflow.com.br", testId: "quick-login-gestor-btn" },
   { label: "Funcionário", email: "maria.silva@pontoflow.com.br", testId: "quick-login-funcionario-btn" },
 ];
-const DEMO_PASSWORD = "Ponto@2026";
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? "";  // nunca fixa no código-fonte
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
 export default function Login() {
@@ -52,6 +52,10 @@ export default function Login() {
 
   const quickLogin = (demoEmail: string) => {
     setFormError(null);
+    if (!DEMO_PASSWORD) {
+      setFormError("Senha de demonstração não configurada (VITE_DEMO_PASSWORD).");
+      return;
+    }
     setEmail(demoEmail);
     setPassword(DEMO_PASSWORD);
     login.mutate({ email: demoEmail, password: DEMO_PASSWORD });
@@ -174,7 +178,7 @@ export default function Login() {
                 </Button>
               ))}
             </div>
-            <p className="text-[11px] text-muted-foreground">Senha de todos os perfis de demonstração: {DEMO_PASSWORD}</p>
+            <p className="text-[11px] text-muted-foreground">Senha de demonstração definida em VITE_DEMO_PASSWORD.</p>
           </div>
           ) : null}
         </div>

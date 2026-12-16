@@ -113,6 +113,12 @@ async def decide_request(
         raise HTTPException(status_code=404, detail="Solicitação não encontrada.")
     if doc["status"] != "pendente":
         raise HTTPException(status_code=400, detail="Esta solicitação já foi decidida.")
+    # Segregação de funções: quem solicitou o ajuste não pode aprová-lo ou rejeitá-lo.
+    is_requester = doc.get("created_by") == user.id or (
+        user.employee_id is not None and doc.get("employee_id") == user.employee_id
+    )
+    if is_requester:
+        raise HTTPException(status_code=403, detail="Você não pode decidir a sua própria solicitação.")
 
     tz = await company_tz(user.company_id)
     changes = {

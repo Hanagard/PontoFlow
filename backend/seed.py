@@ -5,6 +5,7 @@ Safe to re-run — it clears only the demo company's documents, never other tena
 """
 
 import asyncio
+import os
 import random
 import uuid
 from datetime import date, timedelta
@@ -66,10 +67,12 @@ USERS = [
     {"id": "user-gestor", "name": "João Pereira", "email": "gestor@pontoflow.com.br", "role": "gestor", "employee_id": "emp-joao"},
     {"id": "user-maria", "name": "Maria Silva", "email": "maria.silva@pontoflow.com.br", "role": "funcionario", "employee_id": "emp-maria"},
 ]
-PASSWORD = "Ponto@2026"
+PASSWORD = os.environ.get("SEED_PASSWORD", "Ponto@2026")  # defina SEED_PASSWORD fora de dev
 
 
 async def main() -> None:
+    if os.environ.get("APP_ENV", "development").strip().lower() == "production":
+        raise SystemExit("seed.py não pode rodar com APP_ENV=production.")
     scope = {"company_id": COMPANY_ID}
     for collection in ("users", "employees", "work_schedules", "time_records", "time_adjustment_requests", "audit_logs"):
         await db[collection].delete_many(scope)

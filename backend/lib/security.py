@@ -108,7 +108,13 @@ def require_roles(*roles: str):
 
 
 def client_ip(request: Request) -> str:
+    """IP do cliente. X-Forwarded-For só é aceito quando o peer é um proxy listado em TRUSTED_PROXY_IPS.
+
+    Sem essa restrição, qualquer cliente forjava o cabeçalho e contornava o limite de login.
+    """
+    peer = request.client.host if request.client else ""
+    trusted = {p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()}
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
+    if forwarded and peer in trusted:
         return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else ""
+    return peer
