@@ -1,4 +1,5 @@
 """SaaS administration endpoints. Every route is restricted to super_admin."""
+import re
 import uuid
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -8,7 +9,7 @@ from lib.db import db
 from lib.audit import AuditActor, write_audit
 from models.companies import CompanyCreate
 from lib.security import UserContext, client_ip, require_roles
-from lib.timeutil import now_utc
+from lib.timeutil import now_utc, valid_timezone
 
 router = APIRouter(prefix="/saas", tags=["saas"])
 SUPER_ADMIN = require_roles("super_admin")
@@ -57,10 +58,11 @@ async def overview(user: UserContext = Depends(SUPER_ADMIN)):
 @router.get("/companies")
 async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER_ADMIN)):
     query: dict = {}
-    if q:
+    if q and q.strip():
+        safe = re.escape(q.strip()[:100])
         query["$or"] = [
-            {"name": {"$regex": q, "$options": "i"}},
-            {"cnpj": {"$regex": q, "$options": "i"}},
+            {"name": {"$regex": safe, "$options": "i"}},
+            {"cnpj": {"$regex": safe, "$options": "i"}},
         ]
     docs = await db.companies.find(query).sort("created_at", -1).to_list(1000)
     result = []
@@ -74,6 +76,8 @@ async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER
 
 @router.post("/companies", status_code=201)
 async def create_company(payload: CompanyCreate, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
+    if not valid_timezone(payload.timezone):
+        raise HTTPException(status_code=400, detail="Fuso horário inválido.")
     doc = {
         "id": uuid.uuid4().hex, "name": payload.name.strip(), "cnpj": payload.cnpj or None,
         "timezone": payload.timezone, "status": "ativa", "created_at": now_utc(),
@@ -89,6 +93,8 @@ async def update_company(company_id: str, payload: CompanyUpdate, request: Reque
     if not doc:
         raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     changes = payload.model_dump(exclude_unset=True)
+    if "timezone" in changes and changes["timezone"] is not None and not valid_timezone(changes["timezone"]):
+        raise HTTPException(status_code=400, detail="Fuso horário inválido.")
     plan_id = changes.get("plan_id")
     if "plan_id" in changes and not plan_id:
         changes["plan_id"] = None
@@ -109,11 +115,12 @@ async def list_employees(q: str | None = None, company_id: str | None = None, us
     query: dict = {}
     if company_id:
         query["company_id"] = company_id
-    if q:
+    if q and q.strip():
+        safe = re.escape(q.strip()[:100])
         query["$or"] = [
-            {"name": {"$regex": q, "$options": "i"}},
-            {"matricula": {"$regex": q, "$options": "i"}},
-            {"email": {"$regex": q, "$options": "i"}},
+            {"name": {"$regex": safe, "$options": "i"}},
+            {"matricula": {"$regex": safe, "$options": "i"}},
+            {"email": {"$regex": safe, "$options": "i"}},
         ]
     docs = await db.employees.find(query).sort("name", 1).to_list(2000)
     company_ids = list({d["company_id"] for d in docs})

@@ -192,7 +192,7 @@ export default function Funcionarios() {
                   </div>
                   {form.create_login ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor="f-password">Senha inicial (mínimo 6 caracteres)</Label>
+                      <Label htmlFor="f-password">Senha inicial (mínimo 8 caracteres, letras e números)</Label>
                       <Input
                         id="f-password"
                         type="password"

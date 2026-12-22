@@ -14,7 +14,7 @@ class CompanyCreate(BaseModel):
     # First admin of the company — onboarding flow so a new company is immediately usable.
     admin_name: str = Field(min_length=2, max_length=120)
     admin_email: EmailStr
-    admin_password: str = Field(min_length=6, max_length=72)
+    admin_password: str = Field(min_length=8, max_length=72)
 
 
 class CompanyOut(BaseModel):

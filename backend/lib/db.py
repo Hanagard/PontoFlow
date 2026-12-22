@@ -54,6 +54,12 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("company_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)], name="company_status_created"),
         IndexModel([("company_id", ASCENDING), ("employee_id", ASCENDING), ("target_date", ASCENDING)], name="company_employee_date"),
+        IndexModel(
+            [("company_id", ASCENDING), ("employee_id", ASCENDING), ("target_date", ASCENDING), ("type", ASCENDING)],
+            name="pending_request_unique",
+            unique=True,
+            partialFilterExpression={"status": "pendente"},
+        ),
     ],
     "audit_logs": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),

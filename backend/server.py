@@ -91,6 +91,11 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(self)"
+    if os.environ.get("APP_ENV", "development").strip().lower() == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    # Session and personal data responses must never be cached by browsers or proxies.
+    if request.url.path.startswith(("/api/auth", "/api/timesheet", "/api/reports")):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 app.include_router(api_router)

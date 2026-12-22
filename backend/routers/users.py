@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from lib.audit import AuditActor, write_audit
 from lib.db import db
-from lib.security import UserContext, client_ip, hash_password, require_roles
+from lib.security import UserContext, client_ip, hash_password, password_problem, require_roles
 from lib.timeutil import now_utc
 from models.users import UserCreate, UserOut, UserUpdate
 
@@ -40,6 +40,9 @@ async def create_user(payload: UserCreate, request: Request, user: UserContext =
         raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     if payload.role == "super_admin" and user.role != "super_admin":
         raise HTTPException(status_code=403, detail="Apenas o super administrador pode criar outro super administrador.")
+    problem = password_problem(payload.password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
     if payload.employee_id and not await db.employees.find_one({"id": payload.employee_id, "company_id": user.company_id}):
         raise HTTPException(status_code=400, detail="Funcionário inválido.")
 
@@ -81,6 +84,13 @@ async def update_user(user_id: str, payload: UserUpdate, request: Request, user:
     changes = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
     if not changes:
         return _out(doc)
+    # Only a super_admin may touch a super_admin account or grant that role.
+    if doc.get("role") == "super_admin" and user.role != "super_admin":
+        raise HTTPException(status_code=403, detail="Você não tem permissão para alterar este usuário.")
+    if changes.get("role") == "super_admin" and user.role != "super_admin":
+        raise HTTPException(status_code=403, detail="Apenas o super administrador pode conceder este perfil.")
+    if doc["id"] == user.id and changes.get("role", doc["role"]) != doc["role"]:
+        raise HTTPException(status_code=400, detail="Você não pode alterar o seu próprio perfil.")
     before = {k: doc.get(k) for k in changes}
     await db.users.update_one({"id": user_id, "company_id": user.company_id}, {"$set": changes})
     await write_audit(

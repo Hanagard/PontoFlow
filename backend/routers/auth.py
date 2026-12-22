@@ -19,16 +19,21 @@ from lib.security import (
     create_session_token,
     get_current_user,
     hash_password,
+    password_problem,
     session_cookie_kwargs,
     verify_password,
 )
-from lib.timeutil import now_utc
+from lib.timeutil import now_utc, valid_timezone
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 MAX_ATTEMPTS = 8
+MAX_IP_ATTEMPTS = 30
+MAX_SIGNUPS_PER_IP = 5
+SIGNUP_WINDOW_SECONDS = 3600
 WINDOW_SECONDS = 300
 _attempts: dict[str, list[float]] = defaultdict(list)
+_signups: dict[str, list[float]] = defaultdict(list)
 
 
 def _rate_limited(key: str) -> bool:
@@ -40,6 +45,16 @@ def _rate_limited(key: str) -> bool:
 
 def _record_attempt(key: str) -> None:
     _attempts[key].append(now_utc().timestamp())
+
+
+def _signup_rate_limited(ip: str) -> bool:
+    now = now_utc().timestamp()
+    recent = [t for t in _signups[ip] if now - t < SIGNUP_WINDOW_SECONDS]
+    _signups[ip] = recent
+    if len(recent) >= MAX_SIGNUPS_PER_IP:
+        return True
+    recent.append(now)
+    return False
 
 
 class LoginIn(BaseModel):
@@ -64,21 +79,29 @@ class SignupIn(BaseModel):
     company_name: str = Field(min_length=2, max_length=120)
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
     timezone: str = "America/Belem"
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
 
 
 @router.post("/login", response_model=MeOut)
 async def login(payload: LoginIn, request: Request, response: Response):
     email = payload.email.lower().strip()
-    key = f"{email}|{client_ip(request)}"
-    if _rate_limited(key):
+    ip = client_ip(request)
+    key = f"{email}|{ip}"
+    ip_key = f"ip|{ip}"
+    if _rate_limited(key) or _rate_limited(ip_key):
         raise HTTPException(status_code=429, detail="Muitas tentativas. Aguarde alguns minutos e tente novamente.")
 
     user = await db.users.find_one({"email": email})
     # Same generic message for unknown email and wrong password — no account enumeration.
     if not user or not verify_password(payload.password, user["password_hash"]):
         _record_attempt(key)
+        _record_attempt(ip_key)
         if user:
             await write_audit(
                 company_id=user["company_id"],
@@ -94,6 +117,7 @@ async def login(payload: LoginIn, request: Request, response: Response):
         raise HTTPException(status_code=403, detail="Usuário inativo. Procure o administrador.")
 
     _attempts.pop(key, None)
+    _attempts.pop(ip_key, None)
     response.set_cookie(value=create_session_token(user["id"]), **session_cookie_kwargs())
     company = await db.companies.find_one({"id": user["company_id"]}) or {}
     await write_audit(
@@ -120,6 +144,14 @@ async def login(payload: LoginIn, request: Request, response: Response):
 @router.post("/signup", response_model=MeOut)
 async def signup(payload: SignupIn, request: Request, response: Response):
     email = payload.email.lower().strip()
+    ip = client_ip(request)
+    if _signup_rate_limited(ip):
+        raise HTTPException(status_code=429, detail="Muitas criações de conta deste endereço. Tente novamente mais tarde.")
+    if not valid_timezone(payload.timezone):
+        raise HTTPException(status_code=400, detail="Fuso horário inválido.")
+    problem = password_problem(payload.password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
     if await db.users.find_one({"email": email}):
         raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     company_id = uuid.uuid4().hex
@@ -178,6 +210,39 @@ async def me(user: UserContext = Depends(get_current_user)):
     )
 
 
+@router.post("/change-password")
+async def change_password(
+    payload: ChangePasswordIn,
+    request: Request,
+    response: Response,
+    user: UserContext = Depends(get_current_user),
+):
+    """Troca a senha do próprio usuário; exige a senha atual e renova a sessão."""
+    doc = await db.users.find_one({"id": user.id, "company_id": user.company_id})
+    if not doc or not verify_password(payload.current_password, doc["password_hash"]):
+        raise HTTPException(status_code=400, detail="Senha atual incorreta.")
+    if verify_password(payload.new_password, doc["password_hash"]):
+        raise HTTPException(status_code=400, detail="A nova senha deve ser diferente da atual.")
+    problem = password_problem(payload.new_password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    await db.users.update_one(
+        {"id": user.id, "company_id": user.company_id},
+        {"$set": {"password_hash": hash_password(payload.new_password), "password_changed_at": now_utc()}},
+    )
+    await write_audit(
+        company_id=user.company_id,
+        actor=AuditActor(id=user.id, name=user.name, role=user.role),
+        action="SENHA_ALTERADA",
+        resource="user",
+        resource_id=user.id,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    response.set_cookie(value=create_session_token(user.id), **session_cookie_kwargs())
+    return {"ok": True}
+
+
 @router.post("/logout")
 async def logout(request: Request, response: Response):
     token_user = None
@@ -185,7 +250,14 @@ async def logout(request: Request, response: Response):
         token_user = await get_current_user(request)
     except HTTPException:
         pass
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    cookie = session_cookie_kwargs()
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/",
+        secure=cookie["secure"],
+        httponly=True,
+        samesite=cookie["samesite"],
+    )
     if token_user:
         await write_audit(
             company_id=token_user.company_id,

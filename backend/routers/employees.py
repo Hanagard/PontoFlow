@@ -1,12 +1,14 @@
 """Employee CRUD (§7) — admin/gestor read, admin writes. Always company-scoped."""
 
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pymongo.errors import DuplicateKeyError
 
 from lib.audit import AuditActor, write_audit
 from lib.db import db
-from lib.security import UserContext, client_ip, get_current_user, hash_password, require_roles
+from lib.security import UserContext, client_ip, get_current_user, hash_password, password_problem, require_roles
 from lib.timeutil import now_utc
 from lib.validators import cpf_digits, cpf_masked, cpf_valid
 from models.employees import EmployeeCreate, EmployeeOut, EmployeeUpdate
@@ -20,7 +22,7 @@ ADMINS = ("super_admin", "admin")
 async def _out(doc: dict) -> EmployeeOut:
     schedule_name = None
     if doc.get("schedule_id"):
-        schedule = await db.work_schedules.find_one({"id": doc["schedule_id"]})
+        schedule = await db.work_schedules.find_one({"id": doc["schedule_id"], "company_id": doc["company_id"]})
         schedule_name = (schedule or {}).get("name")
     return EmployeeOut(
         id=doc["id"],
@@ -55,10 +57,14 @@ async def list_employees(
     if department:
         query["department"] = department
     if q:
-        query["$or"] = [
-            {"name": {"$regex": q, "$options": "i"}},
-            {"matricula": {"$regex": q, "$options": "i"}},
-        ]
+        term = q.strip()[:100]
+        if term:
+            # Escape regex metacharacters: user input is a literal search term, not a pattern.
+            safe = re.escape(term)
+            query["$or"] = [
+                {"name": {"$regex": safe, "$options": "i"}},
+                {"matricula": {"$regex": safe, "$options": "i"}},
+            ]
     docs = await db.employees.find(query).sort("name", 1).to_list(500)
     return [await _out(d) for d in docs]
 
@@ -108,8 +114,11 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
     }
 
     if payload.create_login:
-        if not doc["email"] or not payload.login_password or len(payload.login_password) < 6:
-            raise HTTPException(status_code=400, detail="Para criar acesso informe e-mail e senha com no mínimo 6 caracteres.")
+        if not doc["email"] or not payload.login_password or len(payload.login_password) < 8:
+            raise HTTPException(status_code=400, detail="Para criar acesso informe e-mail e senha com no mínimo 8 caracteres.")
+        problem = password_problem(payload.login_password)
+        if problem:
+            raise HTTPException(status_code=400, detail=problem)
         if await db.users.find_one({"email": doc["email"]}):
             raise HTTPException(status_code=409, detail="Este e-mail já possui acesso ao sistema.")
         user_id = uuid.uuid4().hex
@@ -128,7 +137,10 @@ async def create_employee(payload: EmployeeCreate, request: Request, user: UserC
         )
         doc["user_id"] = user_id
 
-    await db.employees.insert_one(dict(doc))
+    try:
+        await db.employees.insert_one(dict(doc))
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="Já existe um funcionário com este CPF ou matrícula.")
     await write_audit(
         company_id=user.company_id,
         actor=AuditActor(id=user.id, name=user.name, role=user.role),
@@ -156,9 +168,19 @@ async def update_employee(
         raise HTTPException(status_code=400, detail="Jornada inválida.")
     if not changes:
         return await _out(doc)
+    if "matricula" in changes:
+        changes["matricula"] = changes["matricula"].strip()
+        clash = await db.employees.find_one(
+            {"company_id": user.company_id, "matricula": changes["matricula"], "id": {"$ne": employee_id}}
+        )
+        if clash:
+            raise HTTPException(status_code=409, detail="Já existe um funcionário com esta matrícula.")
     before = {k: doc.get(k) for k in changes}
     changes["updated_at"] = now_utc()
-    await db.employees.update_one({"id": employee_id, "company_id": user.company_id}, {"$set": changes})
+    try:
+        await db.employees.update_one({"id": employee_id, "company_id": user.company_id}, {"$set": changes})
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="Já existe um funcionário com esta matrícula.")
     await write_audit(
         company_id=user.company_id,
         actor=AuditActor(id=user.id, name=user.name, role=user.role),

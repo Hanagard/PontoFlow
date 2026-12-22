@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import type { Employee, Timesheet } from "@/lib/types";
 import { isManager, useMe } from "@/hooks/useMe";
 import AppShell from "@/components/layout/AppShell";
 import EspelhoPontoTable from "@/components/ponto/EspelhoPontoTable";
 import KpiCard from "@/components/KpiCard";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +61,7 @@ export default function Espelho() {
   const exportParams = new URLSearchParams({ start, end, ...(manager && employeeId ? { employee_id: employeeId } : {}) }).toString();
   const exportUrl = `/api/timesheet/export?${exportParams}`;
   const pdfUrl = `/api/timesheet/pdf?${exportParams}`;
+  const xlsxUrl = `/api/timesheet/xlsx?${exportParams}`;
 
   return (
     <AppShell
@@ -120,6 +120,13 @@ export default function Espelho() {
               data-testid="export-pdf-btn"
             >
               <FileText className="size-4" aria-hidden="true" /> PDF
+            </a>
+            <a
+              href={xlsxUrl}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-semibold transition-colors duration-150 hover:bg-accent hover:text-accent-foreground"
+              data-testid="export-xlsx-btn"
+            >
+              <FileSpreadsheet className="size-4" aria-hidden="true" /> XLSX
             </a>
             <a
               href={exportUrl}
