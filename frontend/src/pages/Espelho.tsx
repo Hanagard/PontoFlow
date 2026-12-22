@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { apiGet } from "@/lib/api";
@@ -48,6 +48,13 @@ export default function Espelho() {
     enabled: manager,
   });
 
+  // Admin/gestor sem vínculo de funcionário: abre já com o primeiro da lista.
+  useEffect(() => {
+    if (manager && !employeeId && employees && employees.length > 0) {
+      setEmployeeId(employees[0].id);
+    }
+  }, [manager, employeeId, employees]);
+
   const params = new URLSearchParams({ start, end });
   if (status !== "todos") params.set("status", status);
   if (manager && employeeId) params.set("employee_id", employeeId);
@@ -56,6 +63,7 @@ export default function Espelho() {
     queryKey: ["timesheet", start, end, status, employeeId, manager],
     queryFn: () => apiGet<Timesheet>(`/timesheet?${params.toString()}`),
     retry: false,
+    enabled: !manager || !!employeeId,
   });
 
   const exportParams = new URLSearchParams({ start, end, ...(manager && employeeId ? { employee_id: employeeId } : {}) }).toString();
@@ -66,10 +74,10 @@ export default function Espelho() {
   return (
     <AppShell
       title="Espelho de Ponto"
-      subtitle={data ? `${data.employee_name} · jornada ${data.schedule_name ?? "não configurada"}` : "Selecione o período desejado"}
+      subtitle={data ? `${data.employee_name} · jornada ${data.schedule_name ?? "não configurada"}` : manager && !employeeId ? "Selecione um funcionário" : "Selecione o período desejado"}
     >
       <Card>
-        <CardContent className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <CardContent className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <Label htmlFor="start">Início</Label>
             <Input id="start" type="date" value={start} onChange={(e) => setStart(e.target.value)} data-testid="espelho-filter-start" />
@@ -113,24 +121,24 @@ export default function Espelho() {
               </Select>
             </div>
           ) : null}
-          <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1">
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4 lg:justify-end">
             <a
               href={pdfUrl}
-              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+              className="inline-flex h-9 min-w-24 flex-1 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 sm:flex-none"
               data-testid="export-pdf-btn"
             >
               <FileText className="size-4" aria-hidden="true" /> PDF
             </a>
             <a
               href={xlsxUrl}
-              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-semibold transition-colors duration-150 hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-9 min-w-24 flex-1 items-center justify-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-semibold transition-colors duration-150 hover:bg-accent hover:text-accent-foreground sm:flex-none"
               data-testid="export-xlsx-btn"
             >
               <FileSpreadsheet className="size-4" aria-hidden="true" /> XLSX
             </a>
             <a
               href={exportUrl}
-              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-semibold transition-colors duration-150 hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-9 min-w-24 flex-1 items-center justify-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-semibold transition-colors duration-150 hover:bg-accent hover:text-accent-foreground sm:flex-none"
               data-testid="export-report-btn"
             >
               <Download className="size-4" aria-hidden="true" /> CSV

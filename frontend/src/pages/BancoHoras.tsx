@@ -33,8 +33,8 @@ const DIRECTION_LABEL = {
 } as const;
 
 function balanceClass(minutes: number): string {
-  if (minutes > 0) return "text-emerald-600 dark:text-emerald-400";
-  if (minutes < 0) return "text-red-600 dark:text-red-400";
+  if (minutes > 0) return "text-[#55601f] dark:text-[#b3aa5c]";
+  if (minutes < 0) return "text-destructive";
   return "text-foreground";
 }
 
@@ -120,7 +120,7 @@ function Extract({ employeeId, canClose }: { employeeId: string; canClose: boole
       ) : !data || data.months.length === 0 ? (
         <EmptyBlock label="Sem competências no período" testId="hours-bank-empty" />
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-md border border-border bg-card">
           <Table data-testid="hours-bank-table">
             <TableHeader>
               <TableRow>
@@ -158,11 +158,11 @@ function Extract({ employeeId, canClose }: { employeeId: string; canClose: boole
                     <TableCell>
                       {month.closed ? (
                         <div className="space-y-0.5">
-                          <Badge variant="secondary" className="border-0 bg-slate-200 font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200" data-testid="hours-bank-row-status">
+                          <Badge variant="secondary" className="border-0 bg-[#e5dfd2] font-semibold text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]" data-testid="hours-bank-row-status">
                             Fechada
                           </Badge>
                           {diverged ? (
-                            <p className="text-[11px] font-semibold text-amber-600" data-testid="hours-bank-row-diverged">
+                            <p className="text-[11px] font-semibold text-[#8a6214] dark:text-[#d9a441]" data-testid="hours-bank-row-diverged">
                               Recálculo difere do fechado
                             </p>
                           ) : null}
@@ -258,7 +258,7 @@ function Board() {
       ) : !data || data.rows.length === 0 ? (
         <EmptyBlock label="Nenhum funcionário ativo" testId="hours-bank-board-empty" />
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-md border border-border bg-card">
           <Table data-testid="hours-bank-board-table">
             <TableHeader>
               <TableRow>
@@ -296,10 +296,10 @@ function Board() {
                       className={cn(
                         "border-0 font-semibold",
                         row.direction === "credito"
-                          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+                          ? "bg-[#e4e9d3] text-[#39421c] dark:bg-[#2b3018] dark:text-[#c4c98f]"
                           : row.direction === "debito"
-                            ? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200"
-                            : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+                            ? "bg-[#f1d6d1] text-[#7a1c16] dark:bg-[#3c1d19] dark:text-[#e7968a]"
+                            : "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]",
                       )}
                       data-testid="hours-bank-board-row-direction"
                     >

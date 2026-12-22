@@ -82,7 +82,7 @@ export default function Relatorios() {
       ) : !data || data.rows.length === 0 ? (
         <EmptyBlock label="Sem dados no período" hint="Altere o período ou cadastre funcionários." testId="report-empty" />
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-md border border-border bg-card">
           <Table data-testid="report-table">
             <TableHeader>
               <TableRow>
@@ -107,13 +107,13 @@ export default function Relatorios() {
                   <TableCell className="text-right font-mono">{row.worked_hhmm}</TableCell>
                   <TableCell className="text-right font-mono text-muted-foreground">{row.expected_hhmm}</TableCell>
                   <TableCell
-                    className={`text-right font-mono font-bold ${row.balance_hhmm.startsWith("-") ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}
+                    className={`text-right font-mono font-bold ${row.balance_hhmm.startsWith("-") ? "text-destructive" : "text-[#55601f] dark:text-[#b3aa5c]"}`}
                     data-testid="report-row-balance"
                   >
                     {row.balance_hhmm}
                   </TableCell>
                   <TableCell className="text-right font-mono">{row.overtime_hhmm}</TableCell>
-                  <TableCell className="text-right font-mono text-amber-600 dark:text-amber-400">{row.delay_hhmm}</TableCell>
+                  <TableCell className="text-right font-mono text-[#8a6214] dark:text-[#d9a441]">{row.delay_hhmm}</TableCell>
                   <TableCell className="text-right font-mono">{row.faltas}</TableCell>
                   <TableCell className="text-right font-mono">{row.incompletas}</TableCell>
                 </TableRow>

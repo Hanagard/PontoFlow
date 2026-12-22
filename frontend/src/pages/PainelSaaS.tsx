@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Users, Tags, Search, Plus, Pencil, ShieldCheck } from "lucide-react";
+import { Building2, Users, Tags, Search, Plus, Pencil, ShieldCheck, LayoutDashboard, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import AppShell from "@/components/layout/AppShell";
@@ -26,10 +27,27 @@ const query = (path: string, term: string) => path + (term ? `?q=${encodeURIComp
 const blankCompany = { name: "", cnpj: "", timezone: "America/Belem" };
 const blankPlan = { name: "", min_employees: "0", max_employees: "10", monthly_price: "0", active: true };
 
+const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
+  overview: { title: "Visão geral", subtitle: "Gestão SaaS · empresas, colaboradores e planos do Ponto Flow" },
+  companies: { title: "Empresas", subtitle: "Clientes do Ponto Flow, responsáveis e planos" },
+  employees: { title: "Funcionários", subtitle: "Funcionários agrupados por empresa. CPF sempre mascarado." },
+  plans: { title: "Planos", subtitle: "Faixas de cobrança e valores mensais por empresa" },
+};
+
+function tabFromHash(hash: string) {
+  if (hash === "#companies") return "companies";
+  if (hash === "#employees") return "employees";
+  if (hash === "#plans") return "plans";
+  return "overview";
+}
+
 export default function PainelSaaS() {
   const cache = useQueryClient();
-  const [tab, setTab] = useState(window.location.hash === "#employees" ? "employees" : window.location.hash === "#plans" ? "plans" : "overview");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState(tabFromHash(location.hash));
   const [search, setSearch] = useState("");
+  const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   const [companyOpen, setCompanyOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
@@ -37,9 +55,28 @@ export default function PainelSaaS() {
   const [companyForm, setCompanyForm] = useState(blankCompany);
   const [planForm, setPlanForm] = useState(blankPlan);
 
+  // Links do menu usam /saas#companies, /saas#employees e /saas#plans: acompanha mudanças de hash sem remontar.
+  useEffect(() => {
+    setTab(tabFromHash(location.hash));
+    setSearch("");
+    setSelectedCompany(null);
+  }, [location.hash]);
+
+  const changeTab = (value: string) => {
+    setTab(value);
+    setSearch("");
+    setSelectedCompany(null);
+    navigate(value === "overview" ? "/saas" : `/saas#${value}`);
+  };
+
   const overview = useQuery<Overview>({ queryKey: ["saas-overview"], queryFn: () => apiGet("/saas/overview"), retry: false });
   const companies = useQuery<Company[]>({ queryKey: ["saas-companies", search], queryFn: () => apiGet(query("/saas/companies", search)), retry: false });
-  const employees = useQuery<Employee[]>({ queryKey: ["saas-employees", search], queryFn: () => apiGet(query("/saas/employees", search)), retry: false });
+  const employees = useQuery<Employee[]>({
+    queryKey: ["saas-employees", selectedCompany?.id ?? "", search],
+    queryFn: () => apiGet(`/saas/employees?company_id=${selectedCompany?.id ?? ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
+    retry: false,
+    enabled: !!selectedCompany,
+  });
   const plans = useQuery<Plan[]>({ queryKey: ["saas-plans"], queryFn: () => apiGet("/saas/plans"), retry: false });
 
   const companySave = useMutation({
@@ -72,30 +109,32 @@ export default function PainelSaaS() {
   const openPlan = (plan?: Plan) => { setEditingPlan(plan ?? null); setPlanForm(plan ? { name: plan.name, min_employees: String(plan.min_employees), max_employees: plan.max_employees === null ? "" : String(plan.max_employees), monthly_price: String(plan.monthly_price), active: plan.active } : blankPlan); setPlanOpen(true); };
 
   return (
-    <AppShell title="Visão geral" subtitle="Gestão SaaS · empresas, colaboradores e planos do Ponto Flow">
+    <AppShell title={TAB_TITLES[tab].title} subtitle={TAB_TITLES[tab].subtitle}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-gradient-to-r from-[#0f172a] to-[#153b34] p-5 text-white sm:p-7">
-          <div className="space-y-1"><div className="flex items-center gap-2 text-emerald-300"><ShieldCheck className="size-4" /><span className="text-xs font-bold uppercase tracking-[.18em]">Central SaaS</span></div><h2 className="text-xl font-bold sm:text-2xl">Ponto Flow em um só lugar</h2><p className="max-w-xl text-sm text-slate-300">Acompanhe empresas, cadastre equipes e configure preços por faixa de funcionários.</p></div>
-          <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3"><p className="text-xs text-slate-300">Faixa inicial configurável</p><p className="mt-1 font-semibold">0 a 10 funcionários</p></div>
-        </div>
-
-        {overview.isError ? <ErrorBlock label="Não foi possível carregar a visão geral SaaS." /> : null}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <KpiCard label="Empresas" value={overview.data?.companies ?? "—"} hint={`${overview.data?.active_companies ?? 0} ativas`} />
-          <KpiCard label="Funcionários" value={overview.data?.employees ?? "—"} hint={`${overview.data?.active_employees ?? 0} ativos`} tone="good" />
-          <KpiCard label="Planos" value={overview.data?.plans ?? "—"} hint="Faixas de cobrança cadastradas" tone="info" />
-          <KpiCard label="Empresas sem plano" value={(companies.data ?? []).filter((c) => !c.plan_id).length} hint="Atribua um plano na lista de empresas" tone="warn" />
-        </div>
-
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={changeTab}>
           <TabsList className="w-full justify-start sm:w-fit">
-            <TabsTrigger value="overview"><Building2 className="size-4" /> Empresas</TabsTrigger>
+            <TabsTrigger value="overview"><LayoutDashboard className="size-4" /> Visão geral</TabsTrigger>
+            <TabsTrigger value="companies"><Building2 className="size-4" /> Empresas</TabsTrigger>
             <TabsTrigger value="employees"><Users className="size-4" /> Funcionários</TabsTrigger>
             <TabsTrigger value="plans"><Tags className="size-4" /> Planos</TabsTrigger>
           </TabsList>
-          <TabsContent value="overview" id="companies" className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h3 className="text-lg font-bold">Empresas cadastradas</h3><p className="text-sm text-muted-foreground">Visão consolidada de cada cliente do Ponto Flow.</p></div>
+          <TabsContent value="overview" className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-foreground/80 bg-card p-5 sm:p-7">
+              <div className="space-y-1.5"><div className="flex items-center gap-2 text-[#b8431f] dark:text-[#e8a48b]"><ShieldCheck className="size-4" /><span className="font-mono text-[10px] font-medium uppercase tracking-[0.16em]">Central SaaS</span></div><h2 className="font-heading text-2xl font-semibold tracking-tight">Ponto Flow em um só lugar</h2><p className="max-w-xl text-sm text-muted-foreground">Acompanhe empresas, cadastre equipes e configure preços por faixa de funcionários.</p></div>
+              <div className="rounded-md border border-border bg-background px-4 py-3"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Faixa inicial configurável</p><p className="mt-1 text-sm font-semibold">0 a 10 funcionários</p></div>
+            </div>
+
+            {overview.isError ? <ErrorBlock label="Não foi possível carregar a visão geral SaaS." /> : null}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <KpiCard label="Empresas" value={overview.data?.companies ?? "—"} hint={`${overview.data?.active_companies ?? 0} ativas`} />
+              <KpiCard label="Funcionários" value={overview.data?.employees ?? "—"} hint={`${overview.data?.active_employees ?? 0} ativos`} tone="good" />
+              <KpiCard label="Planos" value={overview.data?.plans ?? "—"} hint="Faixas de cobrança cadastradas" tone="info" />
+              <KpiCard label="Empresas sem plano" value={(companies.data ?? []).filter((c) => !c.plan_id).length} hint="Atribua um plano na lista de empresas" tone="warn" />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="companies" id="companies" className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar empresa" value={search} onChange={(e) => setSearch(e.target.value)} /></div><Button onClick={() => openCompany()}><Plus /> Nova empresa</Button></div>
             </div>
             {companies.isLoading ? <LoadingBlock label="Carregando empresas…" /> : companies.isError ? <ErrorBlock label="Não foi possível carregar as empresas." /> : !companies.data?.length ? <EmptyBlock label="Nenhuma empresa cadastrada" hint="Cadastre a primeira empresa para começar." /> : (
@@ -106,16 +145,55 @@ export default function PainelSaaS() {
           </TabsContent>
 
           <TabsContent value="employees" id="employees" className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-lg font-bold">Funcionários</h3><p className="text-sm text-muted-foreground">Registros consolidados por empresa. CPF sempre mascarado.</p></div><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar funcionário" value={search} onChange={(e) => setSearch(e.target.value)} /></div></div>
-            {employees.isLoading ? <LoadingBlock label="Carregando funcionários…" /> : employees.isError ? <ErrorBlock label="Não foi possível carregar os funcionários." /> : !employees.data?.length ? <EmptyBlock label="Nenhum funcionário cadastrado" /> : (
-              <Card className="p-0"><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>Funcionário</TableHead><TableHead>Empresa</TableHead><TableHead>Matrícula</TableHead><TableHead>Cargo / departamento</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{employees.data.map((e) => <TableRow key={e.id}><TableCell><div className="font-semibold">{e.name}</div><div className="text-xs text-muted-foreground">{e.cpf_masked} · {e.email || "Sem e-mail"}</div></TableCell><TableCell>{e.company_name}</TableCell><TableCell className="font-mono">{e.matricula}</TableCell><TableCell>{[e.cargo, e.department].filter(Boolean).join(" · ") || "—"}</TableCell><TableCell><Badge variant={e.status === "ativo" ? "secondary" : "outline"}>{e.status}</Badge></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+            {!selectedCompany ? (
+              <>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div><h3 className="text-lg font-bold">Funcionários por empresa</h3><p className="text-sm text-muted-foreground">Escolha uma empresa para ver os funcionários cadastrados.</p></div>
+                  <div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar empresa" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+                </div>
+                {companies.isLoading ? <LoadingBlock label="Carregando empresas…" /> : companies.isError ? <ErrorBlock label="Não foi possível carregar as empresas." /> : !companies.data?.length ? <EmptyBlock label="Nenhuma empresa cadastrada" hint="Cadastre uma empresa para ver os funcionários." /> : (
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {companies.data.map((company) => (
+                      <button key={company.id} type="button" onClick={() => { setSelectedCompany(company); setSearch(""); }} className="rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-foreground/50 hover:bg-accent" data-testid={`saas-employee-company-${company.id}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{company.name}</p>
+                            <p className="text-xs text-muted-foreground">{company.cnpj || "CNPJ não informado"}</p>
+                          </div>
+                          <Badge variant={company.status === "ativa" ? "secondary" : "outline"}>{company.status === "ativa" ? "Ativa" : "Inativa"}</Badge>
+                        </div>
+                        <div className="mt-4 flex items-end justify-between gap-2 border-t border-border pt-3">
+                          <div>
+                            <p className="font-mono text-2xl leading-none font-semibold">{company.employee_count}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{company.employee_count === 1 ? "funcionário" : "funcionários"} · {company.active_employee_count} ativos</p>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#b8431f] dark:text-[#e8a48b]">Ver funcionários <ChevronRight className="size-3.5" aria-hidden="true" /></span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <Button variant="outline" size="sm" onClick={() => { setSelectedCompany(null); setSearch(""); }} data-testid="saas-employees-back"><ChevronLeft /> Empresas</Button>
+                    <div><h3 className="text-lg font-bold">{selectedCompany.name}</h3><p className="text-sm text-muted-foreground">{selectedCompany.employee_count} {selectedCompany.employee_count === 1 ? "funcionário" : "funcionários"} · {selectedCompany.active_employee_count} ativos</p></div>
+                  </div>
+                  <div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input className="w-56 pl-8" placeholder="Buscar funcionário" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+                </div>
+                {employees.isLoading ? <LoadingBlock label="Carregando funcionários…" /> : employees.isError ? <ErrorBlock label="Não foi possível carregar os funcionários." /> : !employees.data?.length ? <EmptyBlock label="Nenhum funcionário nesta empresa" hint={search ? "Tente outro termo de busca." : "Esta empresa ainda não tem funcionários cadastrados."} /> : (
+                  <Card className="p-0"><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>Funcionário</TableHead><TableHead>Matrícula</TableHead><TableHead>Cargo / departamento</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{employees.data.map((e) => <TableRow key={e.id}><TableCell><div className="font-semibold">{e.name}</div><div className="text-xs text-muted-foreground">{e.cpf_masked} · {e.email || "Sem e-mail"}</div></TableCell><TableCell className="font-mono">{e.matricula}</TableCell><TableCell>{[e.cargo, e.department].filter(Boolean).join(" · ") || "—"}</TableCell><TableCell><Badge variant={e.status === "ativo" ? "secondary" : "outline"}>{e.status}</Badge></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+                )}
+              </>
             )}
           </TabsContent>
 
           <TabsContent value="plans" id="plans" className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">Planos e faixas</h3><p className="text-sm text-muted-foreground">Defina quantos funcionários cada plano atende e o valor mensal.</p></div><Button onClick={() => openPlan()}><Plus /> Novo plano</Button></div>
+            <div className="flex flex-wrap items-center justify-end gap-3"><Button onClick={() => openPlan()}><Plus /> Novo plano</Button></div>
             {plans.isLoading ? <LoadingBlock label="Carregando planos…" /> : plans.isError ? <ErrorBlock label="Não foi possível carregar os planos." /> : !plans.data?.length ? <EmptyBlock label="Nenhum plano definido" hint="Comece pela faixa de 0 a 10 funcionários e configure o preço mensal." /> : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.data.map((plan) => <Card key={plan.id} className="overflow-hidden"><div className="h-1 bg-gradient-to-r from-emerald-500 to-sky-400" /><CardHeader className="flex-row items-start justify-between"><div><CardTitle>{plan.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{plan.min_employees}–{plan.max_employees ?? "∞"} funcionários</p></div><Button variant="ghost" size="icon" onClick={() => openPlan(plan)} aria-label={`Editar ${plan.name}`}><Pencil /></Button></CardHeader><CardContent><p className="font-mono text-3xl font-bold">{money(plan.monthly_price)}<span className="ml-1 text-sm font-normal text-muted-foreground">/mês</span></p><div className="mt-4 flex justify-between text-xs text-muted-foreground"><span>{plan.active ? "Disponível" : "Arquivado"}</span><span>{(companies.data ?? []).filter((c) => c.plan_id === plan.id).length} empresas</span></div></CardContent></Card>)}</div>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.data.map((plan) => <Card key={plan.id} className="overflow-hidden"><div className="h-1 bg-[#b8431f]" /><CardHeader className="flex flex-row items-start justify-between"><div><CardTitle>{plan.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{plan.min_employees}–{plan.max_employees ?? "∞"} funcionários</p></div><Button variant="ghost" size="icon" onClick={() => openPlan(plan)} aria-label={`Editar ${plan.name}`}><Pencil /></Button></CardHeader><CardContent><p className="font-mono text-3xl font-bold">{money(plan.monthly_price)}<span className="ml-1 text-sm font-normal text-muted-foreground">/mês</span></p><div className="mt-4 flex justify-between text-xs text-muted-foreground"><span>{plan.active ? "Disponível" : "Arquivado"}</span><span>{(companies.data ?? []).filter((c) => c.plan_id === plan.id).length} empresas</span></div></CardContent></Card>)}</div>
             )}
           </TabsContent>
         </Tabs>

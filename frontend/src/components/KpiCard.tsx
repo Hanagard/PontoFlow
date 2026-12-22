@@ -1,5 +1,20 @@
-import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+const TONE_BAR: Record<string, string> = {
+  neutral: "bg-foreground/70",
+  good: "bg-[#6f7a35]",
+  warn: "bg-[#b8862b]",
+  bad: "bg-[#b3261e]",
+  info: "bg-[#3f5b6b]",
+};
+
+const TONE_TEXT: Record<string, string> = {
+  neutral: "text-foreground",
+  good: "text-[#55601f] dark:text-[#b3aa5c]",
+  warn: "text-[#8a6214] dark:text-[#d9a441]",
+  bad: "text-destructive",
+  info: "text-[#3f5b6b] dark:text-[#7fa2b8]",
+};
 
 export default function KpiCard({
   label,
@@ -14,22 +29,16 @@ export default function KpiCard({
   tone?: "neutral" | "good" | "warn" | "bad" | "info";
   testId?: string;
 }) {
-  const tones = {
-    neutral: "text-foreground",
-    good: "text-emerald-600 dark:text-emerald-400",
-    warn: "text-amber-600 dark:text-amber-400",
-    bad: "text-red-600 dark:text-red-400",
-    info: "text-sky-600 dark:text-sky-400",
-  };
   return (
-    <Card className="animate-rise border-border/80 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <CardContent className="space-y-1 p-4">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className={cn("font-mono text-2xl font-bold tracking-tight", tones[tone])} data-testid={testId}>
+    <div className="flex overflow-hidden rounded-md border border-border bg-card">
+      <span className={cn("w-1 shrink-0", TONE_BAR[tone])} aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-1 px-3.5 py-3">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
+        <p className={cn("font-mono text-[26px] leading-none font-semibold tracking-tight", TONE_TEXT[tone])} data-testid={testId}>
           {value}
         </p>
-        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-      </CardContent>
-    </Card>
+        {hint ? <p className="truncate text-xs text-muted-foreground">{hint}</p> : null}
+      </div>
+    </div>
   );
 }

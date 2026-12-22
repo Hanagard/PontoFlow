@@ -3,7 +3,7 @@ import { AlertCircle, Inbox, Loader2 } from "lucide-react";
 /** Loading / empty / error states (§18). Never gates the whole page — only the data region. */
 export function LoadingBlock({ label = "Carregando…", testId }: { label?: string; testId?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/50 p-10 text-sm text-muted-foreground" data-testid={testId ?? "loading-block"}>
+    <div className="flex items-center justify-center gap-2 rounded-md border border-dashed border-border bg-card/50 p-10 text-sm text-muted-foreground" data-testid={testId ?? "loading-block"}>
       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
       <span role="status">{label}</span>
     </div>
@@ -12,7 +12,7 @@ export function LoadingBlock({ label = "Carregando…", testId }: { label?: stri
 
 export function EmptyBlock({ label, hint, testId }: { label: string; hint?: string; testId?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/50 p-10 text-center" data-testid={testId ?? "empty-block"}>
+    <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-card/50 p-10 text-center" data-testid={testId ?? "empty-block"}>
       <Inbox className="size-6 text-muted-foreground" aria-hidden="true" />
       <p className="text-sm font-semibold">{label}</p>
       {hint ? <p className="max-w-sm text-xs text-muted-foreground">{hint}</p> : null}
@@ -22,7 +22,7 @@ export function EmptyBlock({ label, hint, testId }: { label: string; hint?: stri
 
 export function ErrorBlock({ label = "Não foi possível carregar os dados agora.", testId }: { label?: string; testId?: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive" data-testid={testId ?? "error-block"}>
+    <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive" data-testid={testId ?? "error-block"}>
       <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
       <span role="alert">{label}</span>
     </div>

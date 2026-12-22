@@ -12,7 +12,7 @@ export function LogoMark({ className }: LogoMarkProps) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="52" cy="37" r="6" fill="#10b981" />
+      <circle cx="52" cy="37" r="6" fill="var(--ring)" />
     </svg>
   );
 }
