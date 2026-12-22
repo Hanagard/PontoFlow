@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme inline {
+    --font-heading: 'Lora Variable', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+    --color-ring: var(--ring);
+    --color-border: var(--border);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+    color-scheme: light;
+    --background: #f3efe6;
+    --foreground: #191813;
+    --card: #fbf9f3;
+    --card-foreground: #191813;
+    --primary: #191813;
+    --primary-foreground: #fbf9f3;
+    --muted: #e9e3d6;
+    --muted-foreground: #6e6656;
+    --border: #d6cfbf;
+    --input: #c2b9a6;
+    --ring: #b8431f;
+    --radius: 0.375rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground antialiased;
+    }
+  html {
+    @apply font-sans;
+    }
+  h1, h2, h3 {
+    @apply font-heading;
+    }
+}
