@@ -7,8 +7,18 @@ from lib.audit import AuditActor, write_audit
 from lib.db import db
 from lib.email_verification import email_delivery_configured, send_verification_email
 from lib.ratelimit import consume_rate_limit
-from lib.security import SESSION_COOKIE, UserContext, client_ip, create_session_token, get_current_user, hash_password, session_cookie_kwargs, verify_password
-from lib.timeutil import now_utc
+from lib.security import (
+    SESSION_COOKIE,
+    UserContext,
+    client_ip,
+    create_session_token,
+    get_current_user,
+    hash_password,
+    password_problem,
+    session_cookie_kwargs,
+    verify_password,
+)
+from lib.timeutil import now_utc, valid_timezone
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -30,7 +40,7 @@ class SignupIn(BaseModel):
     company_name: str = Field(min_length=2, max_length=120)
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=12, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
     timezone: str = "America/Belem"
 
 class VerifyEmailIn(BaseModel):
@@ -47,6 +57,11 @@ class BootstrapAdminIn(BaseModel):
 
 def _ip(request: Request) -> str:
     return client_ip(request) or "unknown"
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+
 
 @router.post("/login", response_model=MeOut)
 async def login(payload: LoginIn, request: Request, response: Response):
@@ -75,6 +90,11 @@ async def signup(payload: SignupIn, request: Request):
     if await consume_rate_limit("signup", _ip(request), 5, 3600):
         raise HTTPException(status_code=429, detail="Limite de cadastros atingido. Tente novamente mais tarde.")
     email = str(payload.email).lower().strip()
+    if not valid_timezone(payload.timezone):
+        raise HTTPException(status_code=400, detail="Fuso horário inválido.")
+    problem = password_problem(payload.password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
     if await db.users.find_one({"email": email}):
         raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     company_id, user_id, token = uuid.uuid4().hex, uuid.uuid4().hex, secrets.token_urlsafe(32)
@@ -155,6 +175,40 @@ async def me(user: UserContext = Depends(get_current_user)):
         employee_id=user.employee_id,
     )
 
+
+@router.post("/change-password")
+async def change_password(
+    payload: ChangePasswordIn,
+    request: Request,
+    response: Response,
+    user: UserContext = Depends(get_current_user),
+):
+    """Troca a senha do próprio usuário; exige a senha atual e renova a sessão."""
+    doc = await db.users.find_one({"id": user.id, "company_id": user.company_id})
+    if not doc or not verify_password(payload.current_password, doc["password_hash"]):
+        raise HTTPException(status_code=400, detail="Senha atual incorreta.")
+    if verify_password(payload.new_password, doc["password_hash"]):
+        raise HTTPException(status_code=400, detail="A nova senha deve ser diferente da atual.")
+    problem = password_problem(payload.new_password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    await db.users.update_one(
+        {"id": user.id, "company_id": user.company_id},
+        {"$set": {"password_hash": hash_password(payload.new_password), "password_changed_at": now_utc()}},
+    )
+    await write_audit(
+        company_id=user.company_id,
+        actor=AuditActor(id=user.id, name=user.name, role=user.role),
+        action="SENHA_ALTERADA",
+        resource="user",
+        resource_id=user.id,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    response.set_cookie(value=create_session_token(user.id), **session_cookie_kwargs())
+    return {"ok": True}
+
+
 @router.post("/logout")
 async def logout(request: Request, response: Response):
     token_user = None
@@ -162,7 +216,14 @@ async def logout(request: Request, response: Response):
         token_user = await get_current_user(request)
     except HTTPException:
         pass
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    cookie = session_cookie_kwargs()
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/",
+        secure=cookie["secure"],
+        httponly=True,
+        samesite=cookie["samesite"],
+    )
     if token_user:
         await write_audit(
             company_id=token_user.company_id,

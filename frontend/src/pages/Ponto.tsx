@@ -35,7 +35,7 @@ export default function Ponto() {
 
         <div className="space-y-6 lg:col-span-5">
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-2">
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Registros de hoje</CardTitle>
               <AdjustmentRequestModal
                 defaultDate={status?.local_date}

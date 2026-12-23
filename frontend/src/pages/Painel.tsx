@@ -68,7 +68,7 @@ export default function Painel() {
           ) : !board || board.length === 0 ? (
             <EmptyBlock label="Nenhum funcionário ativo" hint="Cadastre funcionários para acompanhar a jornada." testId="live-board-empty" />
           ) : (
-            <div className="rounded-xl border border-border bg-card">
+            <div className="rounded-md border border-border bg-card">
               <Table data-testid="live-board-table">
                 <TableHeader>
                   <TableRow>
@@ -89,7 +89,7 @@ export default function Painel() {
                       <TableCell className="font-mono">{row.entrada ?? "—"}</TableCell>
                       <TableCell className="font-mono">{row.saida ?? "—"}</TableCell>
                       <TableCell className="text-right font-mono font-semibold">{row.worked_hhmm ?? "—"}</TableCell>
-                      <TableCell className="text-right font-mono text-amber-600 dark:text-amber-400">
+                      <TableCell className="text-right font-mono text-[#8a6214] dark:text-[#d9a441]">
                         {row.delay_minutes ? row.delay_hhmm : "—"}
                       </TableCell>
                       <TableCell>
@@ -105,7 +105,7 @@ export default function Painel() {
 
         <aside className="space-y-4 lg:col-span-4">
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-2">
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Alertas de pendência</CardTitle>
               <Link to="/alertas" className={buttonVariants({ variant: "ghost", size: "sm" })} data-testid="link-alertas">
                 Ver todos
@@ -129,7 +129,7 @@ export default function Painel() {
           </Card>
 
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-2">
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Solicitações pendentes</CardTitle>
               <Link to="/aprovacoes" className={buttonVariants({ variant: "ghost", size: "sm" })} data-testid="link-aprovacoes">
                 Ver todas

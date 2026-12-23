@@ -10,6 +10,7 @@
 ## Autorização
 
 - Enforcement no backend via dependências: `get_current_user` (401) e `require_roles(...)` (403).
+- Apenas `super_admin` cria ou altera contas `super_admin`; nenhum usuário altera o próprio papel.
 - O guard de rota do React é apenas navegação. Remover o guard no cliente não concede acesso a dado algum.
 - `role` e `company_id` nunca são lidos do corpo/query: vêm do documento do usuário carregado pela sessão.
 
@@ -22,9 +23,12 @@
 
 ## Proteção contra força bruta
 
-- `POST /auth/login`: 8 tentativas por e-mail+IP em janela de 5 minutos → `429`.
+- `POST /auth/login`: 8 tentativas por e-mail+IP e 30 por IP em janela de 5 minutos → `429`.
+- `POST /auth/signup`: 5 criações por IP por hora → `429`.
 - Mensagem idêntica para e-mail inexistente e senha errada (sem enumeração de contas).
 - Tentativa falha em conta existente gera evento `LOGIN_FALHA` na auditoria.
+- Política de senha (cadastro, criação de usuário, acesso de funcionário e troca): mínimo 8 caracteres, com letras e números.
+- `POST /auth/change-password` exige a senha atual, audita `SENHA_ALTERADA` e renova o cookie de sessão.
 
 ## Validação de entrada
 
@@ -41,7 +45,8 @@
 
 ## Headers e CORS
 
-- Middleware adiciona `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(self)`.
+- Middleware adiciona `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(self)`, `Strict-Transport-Security` em produção e `Cache-Control: no-store` nas rotas de autenticação, espelho e relatórios.
+- Buscas por texto escapam metacaracteres de regex (`re.escape`) e limitam o tamanho do termo.
 - CORS vem de `CORS_ORIGINS` no `.env` com `allow_credentials=True`. **Em produção, substitua `*` pelo domínio exato** — curinga com credenciais deve ser restringido antes do go-live.
 
 ## Tratamento de erros (§25)
@@ -51,6 +56,7 @@ Handler global em `server.py` converte exceção não tratada em `500 {"detail":
 ## Segredos
 
 - `SESSION_SECRET`, `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`, `APP_TZ` ficam em `backend/.env`, lidos via `os.environ`. Modelo em `.env.example`.
+- `TRUST_PROXY_HEADERS` (padrão `false`): só habilite atrás de um proxy reverso confiável. Sem isso o `X-Forwarded-For` é ignorado, para que o cliente não contorne o rate limit trocando o header.
 - Nenhum segredo no frontend: o cliente só conhece caminhos relativos `/api`.
 
 ## Pendências conhecidas para produção

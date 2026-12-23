@@ -70,39 +70,38 @@ export default function PunchClockHero() {
   return (
     <section className="space-y-4">
       {/* Hero card renders its static shell even if the fetch fails (§4) */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#0f172a] p-6 text-white shadow-xl sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-sky-400/10 blur-2xl" aria-hidden="true" />
-        <div className="relative space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Controle de Ponto</p>
-              <p className="mt-1 text-xl font-bold tracking-tight" data-testid="punch-employee-name">
-                Olá, {data?.employee_name ?? "—"}
-              </p>
-              <p className="mt-1 text-sm text-slate-400" data-testid="punch-schedule-label">
-                Jornada {data?.schedule_label ?? "não configurada"}
-              </p>
-            </div>
-            <div className="text-right">
-              <p
-                className="font-mono text-4xl font-bold tracking-tight text-sky-300 sm:text-5xl"
-                data-testid="punch-clock-live-time"
-                aria-live="off"
-              >
-                {clock}
-              </p>
-              <p className="text-xs text-slate-400">
-                Horário oficial · {data?.timezone ?? "America/Belem"}
-              </p>
-            </div>
+      <div className="overflow-hidden rounded-md border border-foreground/80 bg-card">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-5">
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Controle de Ponto</p>
+            <p className="mt-1.5 font-heading text-xl font-semibold tracking-tight" data-testid="punch-employee-name">
+              Olá, {data?.employee_name ?? "—"}
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground" data-testid="punch-schedule-label">
+              Jornada {data?.schedule_label ?? "não configurada"}
+            </p>
           </div>
+          <div className="text-right">
+            <p
+              className="font-mono text-[40px] leading-none font-medium tracking-tight tabular-nums sm:text-[48px]"
+              data-testid="punch-clock-live-time"
+              aria-live="off"
+            >
+              {clock}
+            </p>
+            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              Horário oficial · {data?.timezone ?? "America/Belem"}
+            </p>
+          </div>
+        </div>
 
+        <div className="space-y-6 px-6 py-6">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold" data-testid="punch-status-badge">
-              <span className={done ? "size-2 rounded-full bg-slate-400" : "size-2 rounded-full bg-emerald-400"} aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 rounded-sm border border-border bg-background px-2.5 py-1 text-xs font-semibold" data-testid="punch-status-badge">
+              <span className={done ? "size-1.5 rounded-full bg-muted-foreground" : "size-1.5 rounded-full bg-[#7a7235] dark:bg-[#b3aa5c]"} aria-hidden="true" />
               {data?.status_label ?? "Carregando…"}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
               <ShieldCheck className="size-3.5" aria-hidden="true" /> Registro validado pelo servidor
             </span>
           </div>
@@ -112,35 +111,35 @@ export default function PunchClockHero() {
             disabled={isLoading || isError || done || punch.isPending}
             onClick={() => setConfirmOpen(true)}
             data-testid="punch-clock-action-button"
-            className={`h-auto min-h-[140px] w-full flex-col gap-2 rounded-3xl bg-emerald-500 text-lg font-extrabold text-emerald-950 shadow-lg transition-transform duration-150 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-60 sm:min-h-[160px] ${
+            className={`h-auto min-h-[128px] w-full flex-col gap-2.5 rounded-md bg-[#b8431f] text-lg font-bold text-white hover:bg-[#9a3517] disabled:opacity-60 ${
               done || isLoading || isError ? "" : "animate-punch-pulse"
             }`}
           >
             {punch.isPending ? (
-              <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+              <Loader2 className="size-7 animate-spin" aria-hidden="true" />
             ) : done ? (
-              <CheckCircle2 className="size-8" aria-hidden="true" />
+              <CheckCircle2 className="size-7" aria-hidden="true" />
             ) : (
-              <Fingerprint className="size-8" aria-hidden="true" />
+              <Fingerprint className="size-7" aria-hidden="true" />
             )}
-            <span className="text-xl sm:text-2xl">{done ? "JORNADA CONCLUÍDA" : "REGISTRAR PONTO"}</span>
+            <span className="text-xl tracking-wide sm:text-2xl">{done ? "JORNADA CONCLUÍDA" : "REGISTRAR PONTO"}</span>
             {!done && data?.next_label ? (
-              <span className="text-sm font-semibold text-emerald-900/80" data-testid="punch-next-label">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-white/75" data-testid="punch-next-label">
                 Próximo registro: {data.next_label}
               </span>
             ) : null}
           </Button>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-4">
             {SLOTS.map((slot) => {
               const record = byType.get(slot.type);
               return (
                 <div
                   key={slot.type}
-                  className={`rounded-2xl border p-3 ${record ? "border-emerald-400/30 bg-emerald-400/10" : "border-white/10 bg-white/5"}`}
+                  className={`bg-card p-3 ${record ? "bg-[#f3e7e0] dark:bg-[#2a1d17]" : ""}`}
                 >
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{slot.label}</p>
-                  <p className="font-mono text-xl font-bold" data-testid={slot.testId}>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{slot.label}</p>
+                  <p className={`font-mono text-xl font-medium tabular-nums ${record ? "text-[#8a3316] dark:text-[#e8a48b]" : "text-muted-foreground/60"}`} data-testid={slot.testId}>
                     {record?.hhmm ?? "--:--"}
                   </p>
                 </div>
@@ -148,12 +147,12 @@ export default function PunchClockHero() {
             })}
           </div>
 
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-            <p className="text-slate-400">
-              Trabalhado hoje: <span className="font-mono font-bold text-white" data-testid="punch-worked-today">{data?.worked_hhmm ?? "00:00"}</span>
+          <div className="flex flex-wrap gap-x-8 gap-y-1 border-t border-border pt-4 text-sm">
+            <p className="text-muted-foreground">
+              Trabalhado hoje: <span className="font-mono font-semibold text-foreground" data-testid="punch-worked-today">{data?.worked_hhmm ?? "00:00"}</span>
             </p>
-            <p className="text-slate-400">
-              Previsto: <span className="font-mono font-bold text-white" data-testid="punch-expected-today">{data?.expected_hhmm ?? "00:00"}</span>
+            <p className="text-muted-foreground">
+              Previsto: <span className="font-mono font-semibold text-foreground" data-testid="punch-expected-today">{data?.expected_hhmm ?? "00:00"}</span>
             </p>
           </div>
         </div>
@@ -176,7 +175,7 @@ export default function PunchClockHero() {
             <Button
               onClick={() => punch.mutate()}
               disabled={punch.isPending}
-              className="bg-emerald-600 text-white hover:bg-emerald-500"
+              className="bg-[#b8431f] text-white hover:bg-[#9a3517]"
               data-testid="punch-confirm-submit"
             >
               {punch.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}

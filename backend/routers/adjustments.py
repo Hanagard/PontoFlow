@@ -4,6 +4,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pymongo.errors import DuplicateKeyError
 
 from lib.audit import AuditActor, write_audit
 from lib.calc import TYPE_LABELS
@@ -91,7 +92,11 @@ async def create_request(payload: AdjustmentCreate, request: Request, user: User
         "created_by": user.id,
         "created_at": now_utc(),
     }
-    await db.time_adjustment_requests.insert_one(dict(doc))
+    try:
+        await db.time_adjustment_requests.insert_one(dict(doc))
+    except DuplicateKeyError:
+        # Partial unique index on pending requests makes the duplicate check atomic.
+        raise HTTPException(status_code=409, detail="Já existe uma solicitação pendente para este registro.")
     await write_audit(
         company_id=user.company_id,
         actor=AuditActor(id=user.id, name=user.name, role=user.role),
@@ -128,6 +133,8 @@ async def decide_request(
         official = local_dt(target, doc["requested_time"], tz)
         if doc.get("record_id"):
             previous = await db.time_records.find_one({"id": doc["record_id"], "company_id": user.company_id})
+            if not previous:
+                raise HTTPException(status_code=409, detail="O registro original não existe mais. Rejeite e crie uma nova solicitação.")
             await db.time_records.update_one(
                 {"id": doc["record_id"], "company_id": user.company_id},
                 {"$set": {"timestamp": official, "adjusted": True, "adjusted_at": now_utc(), "adjusted_by": user.id}},
@@ -144,24 +151,27 @@ async def decide_request(
             )
         else:
             record_id = uuid.uuid4().hex
-            await db.time_records.insert_one(
-                {
-                    "id": record_id,
-                    "company_id": user.company_id,
-                    "employee_id": doc["employee_id"],
-                    "work_date": target.isoformat(),
-                    "type": doc["type"],
-                    "timestamp": official,
-                    "timezone": tz,
-                    "origin": "ajuste",
-                    "device": None,
-                    "ip": None,
-                    "observacao": f"Ajuste aprovado por {user.name}",
-                    "status": "valido",
-                    "adjusted": True,
-                    "created_at": now_utc(),
-                }
-            )
+            try:
+                await db.time_records.insert_one(
+                    {
+                        "id": record_id,
+                        "company_id": user.company_id,
+                        "employee_id": doc["employee_id"],
+                        "work_date": target.isoformat(),
+                        "type": doc["type"],
+                        "timestamp": official,
+                        "timezone": tz,
+                        "origin": "ajuste",
+                        "device": None,
+                        "ip": None,
+                        "observacao": f"Ajuste aprovado por {user.name}",
+                        "status": "valido",
+                        "adjusted": True,
+                        "created_at": now_utc(),
+                    }
+                )
+            except DuplicateKeyError:
+                raise HTTPException(status_code=409, detail="Já existe um registro deste tipo nesta data. Rejeite a solicitação.")
             changes["record_id"] = record_id
             await write_audit(
                 company_id=user.company_id,

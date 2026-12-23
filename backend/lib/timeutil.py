@@ -5,6 +5,7 @@ timezone is applied only on presentation and for local-day grouping. The browser
 never trusted for anything (§9).
 """
 
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -14,6 +15,21 @@ DEFAULT_TZ = "America/Belem"
 def now_utc() -> datetime:
     """Aware UTC now — the only clock the backend trusts."""
     return datetime.now(timezone.utc)
+
+
+def valid_timezone(tz: str | None) -> bool:
+    if not tz or len(tz) > 80:
+        return False
+    try:
+        ZoneInfo(tz)
+        return True
+    except Exception:
+        try:
+            ZoneInfo("UTC")
+            return False  # tz database is present, so the name is genuinely unknown
+        except Exception:
+            # Runtime without tzdata: accept well-formed IANA-style names instead of blocking signup.
+            return bool(re.fullmatch(r"[A-Za-z0-9_+\-/]{1,64}", tz))
 
 
 def tzinfo_for(tz: str | None) -> ZoneInfo:

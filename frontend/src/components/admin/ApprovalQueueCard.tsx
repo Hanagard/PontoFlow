@@ -30,7 +30,7 @@ export default function ApprovalQueueCard({ request }: { request: Adjustment }) 
   const pending = request.status === "pendente";
 
   return (
-    <Card className="animate-rise" data-testid="approval-item">
+    <Card data-testid="approval-item">
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -72,7 +72,7 @@ export default function ApprovalQueueCard({ request }: { request: Adjustment }) 
             <div className="flex gap-2">
               <Button
                 size="sm"
-                className="flex-1 bg-emerald-600 text-white hover:bg-emerald-500"
+                className="flex-1 bg-[#4f5826] text-white hover:bg-[#404820]"
                 disabled={decide.isPending}
                 onClick={() => decide.mutate("aprovada")}
                 data-testid="approval-item-approve-btn"

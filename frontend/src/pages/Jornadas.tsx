@@ -209,7 +209,7 @@ export default function Jornadas() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((schedule) => (
             <Card key={schedule.id} data-testid="schedule-card">
-              <CardHeader className="flex-row items-start justify-between gap-2">
+              <CardHeader className="flex flex-row items-start justify-between gap-2">
                 <CardTitle className="text-base">{schedule.name}</CardTitle>
                 <Badge variant="outline" className="shrink-0 font-semibold" data-testid="schedule-card-kind">
                   {schedule.kind === "fixa" ? "Fixa" : schedule.kind}

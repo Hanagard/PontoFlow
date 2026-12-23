@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/components/States";
+import { LogoMark } from "@/components/Logo";
 
 const DEMO = [
   { label: "Administrador", email: "admin@pontoflow.com.br", testId: "quick-login-admin-btn" },
@@ -57,45 +58,48 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-svh lg:grid lg:grid-cols-[1.1fr_1fr]">
+    <div className="min-h-svh lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Painel institucional */}
-      <aside className="relative flex flex-col justify-between overflow-hidden bg-[#0f172a] p-8 text-white lg:p-12">
-        <div className="pointer-events-none absolute -left-20 bottom-0 size-80 rounded-full bg-emerald-500/10 blur-3xl" aria-hidden="true" />
-        <div className="relative flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-xl bg-emerald-500 font-mono text-sm font-bold text-emerald-950">PF</span>
-          <span className="text-lg font-extrabold tracking-tight">PontoFlow</span>
+      <aside className="relative flex flex-col justify-between overflow-hidden bg-[#1b1915] p-8 text-[#f1ecdf] lg:p-12">
+        <div className="flex items-center gap-2.5">
+          <LogoMark className="h-9 w-auto text-[#f1ecdf]" />
+          <span className="font-heading text-[21px] leading-none font-semibold tracking-tight">PontoFlow</span>
         </div>
-        <div className="relative my-10 max-w-md space-y-5 lg:my-0">
-          <p className="font-mono text-5xl font-bold tracking-tight text-sky-300" data-testid="login-clock">
-            {clock || "--:--"}
-          </p>
-          <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+        <div className="my-10 max-w-lg space-y-6 lg:my-0">
+          <div className="flex items-baseline gap-4 border-b border-[#f1ecdf]/15 pb-4">
+            <p className="font-mono text-5xl font-medium tracking-tight text-[#e8a48b] tabular-nums" data-testid="login-clock">
+              {clock || "--:--"}
+            </p>
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#f1ecdf]/45">Horário de Belém</span>
+          </div>
+          <h2 className="font-heading text-3xl leading-[1.15] font-semibold tracking-tight sm:text-[40px]">
             Controle de jornada com horário oficial do servidor.
           </h2>
-          <p className="text-sm leading-relaxed text-slate-400">
+          <p className="max-w-md text-sm leading-relaxed text-[#f1ecdf]/65">
             Registro de entrada, intervalo e saída em sequência validada, espelho de ponto, solicitações de ajuste com
             aprovação e trilha de auditoria completa — por empresa, com dados isolados.
           </p>
-          <ul className="space-y-2 text-sm text-slate-300">
-            <li className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-emerald-400" aria-hidden="true" /> Permissões validadas no servidor
+          <ul className="grid gap-2 text-sm text-[#f1ecdf]/80">
+            <li className="flex items-center gap-2.5">
+              <ShieldCheck className="size-4 text-[#e8a48b]" aria-hidden="true" /> Permissões validadas no servidor
             </li>
-            <li className="flex items-center gap-2">
-              <Clock className="size-4 text-emerald-400" aria-hidden="true" /> Fuso da empresa: America/Belem
+            <li className="flex items-center gap-2.5">
+              <Clock className="size-4 text-[#e8a48b]" aria-hidden="true" /> Fuso da empresa: America/Belem
             </li>
-            <li className="flex items-center gap-2">
-              <LockKeyhole className="size-4 text-emerald-400" aria-hidden="true" /> Sessão em cookie httpOnly
+            <li className="flex items-center gap-2.5">
+              <LockKeyhole className="size-4 text-[#e8a48b]" aria-hidden="true" /> Sessão em cookie httpOnly
             </li>
           </ul>
         </div>
-        <p className="relative text-xs text-slate-500">Jornada registrada conforme a configuração da empresa.</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#f1ecdf]/40">Jornada registrada conforme a configuração da empresa.</p>
       </aside>
 
       {/* Formulário */}
       <main className="flex items-center justify-center bg-background p-6 sm:p-10">
         <div className="w-full max-w-sm space-y-7">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-extrabold tracking-tight">Acessar o sistema</h1>
+          <div className="space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Acesso restrito</p>
+            <h1 className="font-heading text-3xl font-semibold tracking-tight">Acessar o sistema</h1>
             <p className="text-sm text-muted-foreground">Informe suas credenciais corporativas.</p>
           </div>
 
@@ -128,7 +132,7 @@ export default function Login() {
             </div>
 
             {formError ? (
-              <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="login-error">
+              <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="login-error">
                 {formError}
               </p>
             ) : null}
@@ -140,8 +144,8 @@ export default function Login() {
           </form>
 
           {DEMO_MODE ? (
-          <div className="space-y-2.5 rounded-xl border border-dashed border-border bg-card p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Acesso de demonstração</p>
+          <div className="space-y-2.5 rounded-md border border-dashed border-border bg-card p-4">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Acesso de demonstração</p>
             <div className="grid gap-2">
               {DEMO.map((account) => (
                 <Button

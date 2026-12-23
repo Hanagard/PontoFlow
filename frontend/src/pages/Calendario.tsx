@@ -33,10 +33,10 @@ const KIND_LABEL: Record<Holiday["kind"], string> = {
 };
 
 const KIND_STYLE: Record<Holiday["kind"], string> = {
-  nacional: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
-  estadual: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  municipal: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  facultativo: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  nacional: "bg-[#f1d6d1] text-[#7a1c16] dark:bg-[#3c1d19] dark:text-[#e7968a]",
+  estadual: "bg-[#f0e3c4] text-[#5f4510] dark:bg-[#3a2f15] dark:text-[#e0b96a]",
+  municipal: "bg-[#d9e3e8] text-[#243d4b] dark:bg-[#1e2c34] dark:text-[#9dbccb]",
+  facultativo: "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]",
 };
 
 function br(iso: string): string {
@@ -190,7 +190,7 @@ function Feriados() {
           testId="holidays-empty"
         />
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-md border border-border bg-card">
           <Table data-testid="holidays-table">
             <TableHeader>
               <TableRow>
@@ -385,7 +385,7 @@ function Escalas() {
           testId="assignments-empty"
         />
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-md border border-border bg-card">
           <Table data-testid="assignments-table">
             <TableHeader>
               <TableRow>
@@ -411,8 +411,8 @@ function Escalas() {
                       variant="secondary"
                       className={`border-0 font-semibold ${
                         assignment.active
-                          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
-                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          ? "bg-[#e4e9d3] text-[#39421c] dark:bg-[#2b3018] dark:text-[#c4c98f]"
+                          : "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]"
                       }`}
                       data-testid="assignment-row-status"
                     >

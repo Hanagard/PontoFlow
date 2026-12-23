@@ -35,6 +35,21 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd.verify(plain, hashed)
 
 
+PASSWORD_MIN = 8
+PASSWORD_MAX = 72
+
+
+def password_problem(plain: str) -> str | None:
+    """Password policy shared by signup, user creation, employee login and change-password."""
+    if len(plain) < PASSWORD_MIN:
+        return f"A senha deve ter no mínimo {PASSWORD_MIN} caracteres."
+    if len(plain) > PASSWORD_MAX:
+        return f"A senha deve ter no máximo {PASSWORD_MAX} caracteres."
+    if not any(c.isalpha() for c in plain) or not any(c.isdigit() for c in plain):
+        return "A senha deve conter letras e números."
+    return None
+
+
 def _secret() -> str:
     value = os.environ.get("SESSION_SECRET")
     production = os.environ.get("APP_ENV", "development").strip().lower() == "production"
@@ -110,12 +125,23 @@ def require_roles(*roles: str):
     return dependency
 
 
+def _trust_proxy_headers() -> bool:
+    return os.environ.get("TRUST_PROXY_HEADERS", "false").strip().lower() in ("1", "true", "yes")
+
+
 def client_ip(request: Request) -> str:
-    # Only trust Render's proxy header when running behind Render.
-    if os.environ.get("RENDER_EXTERNAL_URL"):
-        forwarded = request.headers.get("x-forwarded-for", "")
-        candidate = forwarded.split(",")[0].strip()
-        if candidate:
+    """Peer IP for rate limiting and audit.
+
+    X-Forwarded-For is client-controlled unless a reverse proxy is in front, so it is
+    ignored by default (otherwise rotating the header would bypass the login rate limit).
+    Set TRUST_PROXY_HEADERS=true behind a proxy that appends the real client IP. On Render
+    the RENDER_EXTERNAL_URL variable marks the trusted proxy automatically.
+    """
+    if _trust_proxy_headers() or os.environ.get("RENDER_EXTERNAL_URL"):
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            # Rightmost entry is the one appended by the trusted proxy; left entries can be spoofed.
+            candidate = forwarded.split(",")[-1].strip()
             import ipaddress
             try:
                 return str(ipaddress.ip_address(candidate))

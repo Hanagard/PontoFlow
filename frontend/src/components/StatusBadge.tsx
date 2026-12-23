@@ -2,22 +2,22 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<string, string> = {
-  completa: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  incompleta: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  falta: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
-  justificada: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  folga: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  feriado: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
-  pendente: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  aprovada: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  rejeitada: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
-  cancelada: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  trabalhando: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  intervalo: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  ausente: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
-  encerrado: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  ativo: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  inativo: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  completa: "bg-[#e4e9d3] text-[#39421c] dark:bg-[#2b3018] dark:text-[#c4c98f]",
+  incompleta: "bg-[#f0e3c4] text-[#5f4510] dark:bg-[#3a2f15] dark:text-[#e0b96a]",
+  falta: "bg-[#f1d6d1] text-[#7a1c16] dark:bg-[#3c1d19] dark:text-[#e7968a]",
+  justificada: "bg-[#d9e3e8] text-[#243d4b] dark:bg-[#1e2c34] dark:text-[#9dbccb]",
+  folga: "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]",
+  feriado: "bg-[#e6dcea] text-[#4c2a58] dark:bg-[#2e2034] dark:text-[#c2a3cf]",
+  pendente: "bg-[#f0e3c4] text-[#5f4510] dark:bg-[#3a2f15] dark:text-[#e0b96a]",
+  aprovada: "bg-[#e4e9d3] text-[#39421c] dark:bg-[#2b3018] dark:text-[#c4c98f]",
+  rejeitada: "bg-[#f1d6d1] text-[#7a1c16] dark:bg-[#3c1d19] dark:text-[#e7968a]",
+  cancelada: "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]",
+  trabalhando: "bg-[#e4e9d3] text-[#39421c] dark:bg-[#2b3018] dark:text-[#c4c98f]",
+  intervalo: "bg-[#d9e3e8] text-[#243d4b] dark:bg-[#1e2c34] dark:text-[#9dbccb]",
+  ausente: "bg-[#f1d6d1] text-[#7a1c16] dark:bg-[#3c1d19] dark:text-[#e7968a]",
+  encerrado: "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]",
+  ativo: "bg-[#e4e9d3] text-[#39421c] dark:bg-[#2b3018] dark:text-[#c4c98f]",
+  inativo: "bg-[#e5dfd2] text-[#57503f] dark:bg-[#2a261f] dark:text-[#b3ab97]",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -44,7 +44,7 @@ export default function StatusBadge({ status, testId }: { status: string; testId
     <Badge
       variant="secondary"
       data-testid={testId}
-      className={cn("border-0 font-semibold", STATUS_STYLES[status] ?? STATUS_STYLES.folga)}
+      className={cn("border-0 uppercase tracking-wide", STATUS_STYLES[status] ?? STATUS_STYLES.folga)}
     >
       {STATUS_LABELS[status] ?? status}
     </Badge>

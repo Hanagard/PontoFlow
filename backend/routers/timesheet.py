@@ -1,5 +1,6 @@
 """Espelho de ponto (§15) + reports (§26) + exportações CSV/PDF. Cálculo em lib/calc."""
 
+import re
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -7,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from lib.calc import day_summary, summarize, timesheet_csv
 from lib.db import db
 from lib.pdf import timesheet_pdf
+from lib.xlsx import report_xlsx, timesheet_xlsx
 from lib.security import UserContext, get_current_user, require_roles
 from lib.tenancy import company_doc, company_tz, holiday_map, resolve_employee, schedule_resolver
 from lib.timeutil import date_range_utc, hhmm, local_date_of, local_today
@@ -15,6 +17,16 @@ from models.reports import ReportOut, ReportRow, TimesheetOut, TimesheetSummary
 
 router = APIRouter(tags=["timesheet"])
 MANAGERS = ("super_admin", "admin", "gestor")
+XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _safe_filename(value: str) -> str:
+    """Keep filenames header-safe: no quotes, CR/LF or path separators."""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", value or "arquivo") or "arquivo"
+
+
+def _attachment(filename: str) -> dict:
+    return {"Content-Disposition": f'attachment; filename="{_safe_filename(filename)}"'}
 
 
 def _parse_range(start: str | None, end: str | None, tz: str) -> tuple[date, date]:
@@ -143,8 +155,25 @@ async def export_timesheet(
     return Response(
         content=csv,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers=_attachment(filename),
     )
+
+
+@router.get("/timesheet/xlsx")
+async def export_timesheet_xlsx(
+    employee_id: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    user: UserContext = Depends(get_current_user),
+):
+    """Espelho em Excel (.xlsx), gerado no backend."""
+    tz = await company_tz(user.company_id)
+    employee = await resolve_employee(user, employee_id)
+    start_d, end_d = _parse_range(start, end, tz)
+    days = await build_days(user.company_id, employee, start_d, end_d, tz)
+    content = timesheet_xlsx(employee, days, summarize(days), start_d.isoformat(), end_d.isoformat())
+    filename = f"espelho-{employee['matricula']}-{start_d}-{end_d}.xlsx"
+    return Response(content=content, media_type=XLSX_MEDIA_TYPE, headers=_attachment(filename))
 
 
 @router.get("/timesheet/pdf")
@@ -174,19 +203,13 @@ async def export_timesheet_pdf(
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers=_attachment(filename),
     )
 
 
-@router.get("/reports", response_model=ReportOut)
-async def reports(
-    kind: str = "espelho",
-    start: str | None = None,
-    end: str | None = None,
-    department: str | None = None,
-    user: UserContext = Depends(require_roles(*MANAGERS)),
-):
-    """Uma linha consolidada por funcionário; `kind` define a ênfase da ordenação (§26)."""
+async def _report_rows(
+    user: UserContext, kind: str, start: str | None, end: str | None, department: str | None
+) -> tuple[date, date, list[ReportRow]]:
     if kind not in ("espelho", "atrasos", "extras", "faltas", "pendencias"):
         raise HTTPException(status_code=400, detail="Tipo de relatório inválido.")
     tz = await company_tz(user.company_id)
@@ -224,7 +247,35 @@ async def reports(
         "espelho": lambda r: r.employee_name,
     }[kind]
     rows.sort(key=key)  # type: ignore[arg-type]
+    return start_d, end_d, rows
+
+
+@router.get("/reports", response_model=ReportOut)
+async def reports(
+    kind: str = "espelho",
+    start: str | None = None,
+    end: str | None = None,
+    department: str | None = None,
+    user: UserContext = Depends(require_roles(*MANAGERS)),
+):
+    """Uma linha consolidada por funcionário; `kind` define a ênfase da ordenação (§26)."""
+    start_d, end_d, rows = await _report_rows(user, kind, start, end, department)
     return ReportOut(kind=kind, start=start_d.isoformat(), end=end_d.isoformat(), rows=rows)
+
+
+@router.get("/reports/xlsx")
+async def export_reports_xlsx(
+    kind: str = "espelho",
+    start: str | None = None,
+    end: str | None = None,
+    department: str | None = None,
+    user: UserContext = Depends(require_roles(*MANAGERS)),
+):
+    """Relatório consolidado em Excel (.xlsx), gerado no backend."""
+    start_d, end_d, rows = await _report_rows(user, kind, start, end, department)
+    content = report_xlsx(kind, start_d.isoformat(), end_d.isoformat(), [r.model_dump() for r in rows])
+    filename = f"relatorio-{kind}-{start_d}-{end_d}.xlsx"
+    return Response(content=content, media_type=XLSX_MEDIA_TYPE, headers=_attachment(filename))
 
 
 def _mins(value: str) -> int:

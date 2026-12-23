@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /** Espelho de ponto (§15) — presentation only; every number comes from the backend. */
 export default function EspelhoPontoTable({ data, allowRequests }: { data: Timesheet; allowRequests: boolean }) {
   return (
-    <div className="rounded-xl border border-border bg-card">
+    <div className="rounded-md border border-border bg-card">
       <Table data-testid="espelho-table">
         <TableHeader>
           <TableRow>
@@ -42,9 +42,9 @@ export default function EspelhoPontoTable({ data, allowRequests }: { data: Times
                   day.balance_minutes === null
                     ? "text-muted-foreground"
                     : day.balance_minutes > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
+                      ? "text-[#55601f] dark:text-[#b3aa5c]"
                       : day.balance_minutes < 0
-                        ? "text-red-600 dark:text-red-400"
+                        ? "text-destructive"
                         : "text-foreground",
                 )}
                 data-testid="espelho-row-balance"

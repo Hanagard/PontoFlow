@@ -1,4 +1,5 @@
 """SaaS administration endpoints. Every route is restricted to super_admin."""
+import re
 import uuid
 from decimal import Decimal
 from datetime import timedelta
@@ -8,7 +9,7 @@ from lib.audit import AuditActor, write_audit
 from lib.company_levels import company_level_for, employee_limit_for, sync_company_metrics
 from lib.db import db
 from lib.security import UserContext, client_ip, hash_password, require_roles
-from lib.timeutil import now_utc
+from lib.timeutil import now_utc, valid_timezone
 from lib.ratelimit import consume_rate_limit
 
 router = APIRouter(prefix="/saas", tags=["saas"])
@@ -121,7 +122,12 @@ async def overview(user: UserContext = Depends(SUPER_ADMIN)):
 @router.get("/companies")
 async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER_ADMIN)):
     query: dict = {"id": {"$ne": PLATFORM_COMPANY_ID}}
-    if q: query["$or"] = [{"name": {"$regex": q, "$options": "i"}}, {"cnpj": {"$regex": q, "$options": "i"}}]
+    if q and q.strip():
+        safe = re.escape(q.strip()[:100])
+        query["$or"] = [
+            {"name": {"$regex": safe, "$options": "i"}},
+            {"cnpj": {"$regex": safe, "$options": "i"}},
+        ]
     docs = await db.companies.find(query).sort("created_at", -1).to_list(1000)
     result = []
     for doc in docs:
@@ -132,6 +138,8 @@ async def list_companies(q: str | None = None, user: UserContext = Depends(SUPER
 
 @router.post("/companies", status_code=201)
 async def create_company(payload: CompanyCreate, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
+    if not valid_timezone(payload.timezone):
+        raise HTTPException(status_code=400, detail="Fuso horário inválido.")
     email = str(payload.admin_email).lower().strip()
     if await db.users.find_one({"email": email}): raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
     company_id = uuid.uuid4().hex
@@ -149,6 +157,8 @@ async def update_company(company_id: str, payload: CompanyUpdate, request: Reque
     if not doc: raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     changes = payload.model_dump(exclude_unset=True)
     if "plan_id" in changes and not changes["plan_id"]: changes["plan_id"] = None
+    if "timezone" in changes and changes["timezone"] is not None and not valid_timezone(changes["timezone"]):
+        raise HTTPException(status_code=400, detail="Fuso horário inválido.")
     plan_id = changes.get("plan_id")
     if plan_id:
         plan = await db.saas_plans.find_one({"id": plan_id})
@@ -169,9 +179,17 @@ async def update_company(company_id: str, payload: CompanyUpdate, request: Reque
     return _company_out(updated, metrics, admins)
 
 @router.get("/employees")
-async def list_employees(q: str | None = None, user: UserContext = Depends(SUPER_ADMIN)):
+async def list_employees(company_id: str | None = None, q: str | None = None, user: UserContext = Depends(SUPER_ADMIN)):
     query: dict = {}
-    if q: query["$or"] = [{"name": {"$regex": q, "$options": "i"}}, {"matricula": {"$regex": q, "$options": "i"}}, {"email": {"$regex": q, "$options": "i"}}]
+    if company_id:
+        query["company_id"] = company_id
+    if q and q.strip():
+        safe = re.escape(q.strip()[:100])
+        query["$or"] = [
+            {"name": {"$regex": safe, "$options": "i"}},
+            {"matricula": {"$regex": safe, "$options": "i"}},
+            {"email": {"$regex": safe, "$options": "i"}},
+        ]
     docs = await db.employees.find(query).sort("name", 1).to_list(2000)
     company_docs = await db.companies.find({}).to_list(1000)
     names = {c["id"]: c.get("name", "") for c in company_docs}

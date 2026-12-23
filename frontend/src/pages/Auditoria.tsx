@@ -23,8 +23,8 @@ export default function Auditoria() {
 
   return (
     <AppShell title="Auditoria" subtitle="Trilha imutável de ações realizadas na empresa">
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
-        <ShieldCheck className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+      <div className="flex items-center gap-2 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
+        <ShieldCheck className="size-4 shrink-0 text-[#55601f] dark:text-[#b3aa5c]" aria-hidden="true" />
         Os eventos são gravados pelo backend e não podem ser editados ou excluídos pela aplicação.
       </div>
 
@@ -35,7 +35,7 @@ export default function Auditoria() {
       ) : !data || data.length === 0 ? (
         <EmptyBlock label="Nenhum evento registrado" testId="audit-empty" />
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-md border border-border bg-card">
           <Table data-testid="audit-table">
             <TableHeader>
               <TableRow>
