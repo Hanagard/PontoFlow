@@ -2,14 +2,14 @@
 import re
 import uuid
 from decimal import Decimal
-from datetime import timedelta
+from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from lib.audit import AuditActor, write_audit
 from lib.company_levels import company_level_for, employee_limit_for, sync_company_metrics
 from lib.db import db
 from lib.security import UserContext, client_ip, hash_password, require_roles
-from lib.timeutil import now_utc, valid_timezone
+from lib.timeutil import local_today, now_utc, valid_timezone
 from lib.ratelimit import consume_rate_limit
 
 router = APIRouter(prefix="/saas", tags=["saas"])
@@ -30,6 +30,52 @@ class CompanyUpdate(BaseModel):
     timezone: str | None = Field(default=None, max_length=80)
     status: str | None = Field(default=None, pattern="^(ativa|inativa)$")
     plan_id: str | None = None
+    plan_started_at: str | None = Field(default=None, max_length=10)
+    plan_expires_at: str | None = Field(default=None, max_length=10)
+
+_UNSET = object()
+
+
+def _iso_date(value: str | None, label: str) -> str | None:
+    """Valida 'AAAA-MM-DD' (vazio ou None = sem data) e devolve a data em ISO."""
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{label} inválida. Use o formato AAAA-MM-DD.")
+
+
+def _add_one_year(day: date) -> date:
+    try:
+        return day.replace(year=day.year + 1)
+    except ValueError:  # 29 de fevereiro em ano não bissexto
+        return day.replace(year=day.year + 1, day=28)
+
+
+def _resolve_plan_window(doc: dict, current_plan_id: str | None, started_in, expires_in, plan_id_given: bool) -> tuple[str | None, str | None]:
+    """Calcula início e vencimento da vigência do plano (AAAA-MM-DD ou None)."""
+    started = doc.get("plan_started_at")
+    expires = doc.get("plan_expires_at")
+    if started_in is not _UNSET:
+        started = _iso_date(started_in, "Data de início")
+    if expires_in is not _UNSET:
+        expires = _iso_date(expires_in, "Data de vencimento")
+    # Primeira atribuição de plano: vigência padrão de 1 ano a partir de hoje.
+    default_start = plan_id_given and bool(current_plan_id) and not doc.get("plan_started_at") and started_in is _UNSET
+    if default_start:
+        started = local_today(doc.get("timezone")).isoformat()
+    if started and not expires and (started_in is not _UNSET or default_start):
+        expires = _add_one_year(date.fromisoformat(started)).isoformat()
+    if not current_plan_id:
+        started = None
+        expires = None
+    if started and expires and expires < started:
+        raise HTTPException(status_code=400, detail="A data de vencimento deve ser igual ou posterior à data de início.")
+    return started, expires
 
 class PlanIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
@@ -80,6 +126,8 @@ def _company_out(doc: dict, metrics: dict, admins: list[dict]) -> dict:
         "employee_limit": metrics["employee_limit"],
         "subscription_plan": metrics["subscription_plan"],
         "plan_id": doc.get("plan_id"),
+        "plan_started_at": doc.get("plan_started_at"),
+        "plan_expires_at": doc.get("plan_expires_at"),
         "admin_name": admins[0].get("name") if admins else None,
         "admin_email": admins[0].get("email") if admins else None,
     }
@@ -170,6 +218,12 @@ async def update_company(company_id: str, payload: CompanyUpdate, request: Reque
         employee_limit = employee_limit_for(plan)
         if employee_limit is not None and active_count > employee_limit:
             raise HTTPException(status_code=409, detail="A equipe ativa excede o limite deste plano.")
+    started_in = changes.pop("plan_started_at", _UNSET)
+    expires_in = changes.pop("plan_expires_at", _UNSET)
+    current_plan_id = changes["plan_id"] if "plan_id" in changes else doc.get("plan_id")
+    started, expires = _resolve_plan_window(doc, current_plan_id, started_in, expires_in, "plan_id" in changes)
+    changes["plan_started_at"] = started
+    changes["plan_expires_at"] = expires
     changes["updated_at"] = now_utc()
     await db.companies.update_one({"id": company_id}, {"$set": changes})
     await write_audit(company_id=company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="EMPRESA_ATUALIZADA", resource="company", resource_id=company_id, before={k: doc.get(k) for k in changes}, after=changes, ip=client_ip(request))
