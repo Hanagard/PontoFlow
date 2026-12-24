@@ -42,6 +42,8 @@ async def lifespan(app: FastAPI):
         await sync_plan_catalog_once()
     except Exception:
         logger.exception("plan catalog sync failed; will retry on next startup")
+        import traceback
+        traceback.print_exc()
     yield
     client.close()
 

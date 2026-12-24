@@ -1,7 +1,12 @@
-"""One-time migration: replace the legacy plans with the commercial catalog sold on the site.
+"""Guarantees the commercial plan catalog sold on the site exists in the database.
 
-Runs once at startup and stores a marker in system_state. After that, plans are managed
-only through the SaaS panel, so edits made there survive later deploys.
+On startup:
+- Already applied and at least one plan exists: do nothing.
+- No plans at all: create the four catalog plans.
+- Plans exist but the migration never ran: replace legacy plans with the catalog.
+
+A marker in system_state records the migration, so plans edited later in the SaaS
+panel are never overwritten.
 """
 import logging
 import uuid
@@ -49,11 +54,50 @@ async def _audit_plan(action: str, doc: dict, before: dict | None = None, after:
     )
 
 
+async def _create_catalog_plan(item: dict, now) -> dict:
+    plan = {
+        "id": uuid.uuid4().hex,
+        "name": item["name"],
+        "employee_limit": item["employee_limit"],
+        "monthly_price": item["monthly_price"],
+        "features": [],
+        "active": True,
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.saas_plans.insert_one(dict(plan))
+    await _audit_plan(
+        "PLANO_CRIADO",
+        plan,
+        after={"name": plan["name"], "employee_limit": plan["employee_limit"], "monthly_price": str(plan["monthly_price"])},
+    )
+    return plan
+
+
+async def _mark_applied(now, created: list[str], updated: list[str], removed: list[str]) -> None:
+    await db.system_state.update_one(
+        {"_id": SYNC_MARKER_ID},
+        {"$set": {"status": "applied", "applied_at": now, "created": created, "updated": updated, "removed": removed}},
+        upsert=True,
+    )
+    print(f"plan catalog applied: created={created} updated={updated} removed={removed}", flush=True)
+
+
 async def sync_plan_catalog_once() -> None:
-    if await db.system_state.find_one({"_id": SYNC_MARKER_ID}):
-        return
-    now = now_utc()
+    marker = await db.system_state.find_one({"_id": SYNC_MARKER_ID})
     existing = await db.saas_plans.find({}).to_list(1000)
+    now = now_utc()
+    if marker and existing:
+        return
+
+    if not existing:
+        created = []
+        for item in PLAN_CATALOG:
+            await _create_catalog_plan(item, now)
+            created.append(item["name"])
+        await _mark_applied(now, created, [], [])
+        return
+
     by_name: dict[str, list[dict]] = {}
     for doc in existing:
         by_name.setdefault(_norm(doc.get("name", "")), []).append(doc)
@@ -61,7 +105,8 @@ async def sync_plan_catalog_once() -> None:
     catalog_plans: list[dict] = []
     kept_ids: set[str] = set()
     removed: list[dict] = []
-    used_legacy: set[str] = set()
+    created_names: list[str] = []
+    updated_names: list[str] = []
 
     for item in PLAN_CATALOG:
         matches = by_name.get(_norm(item["name"]), [])
@@ -85,33 +130,22 @@ async def sync_plan_catalog_once() -> None:
                 before={key: doc.get(key) for key in ("name", "employee_limit", "monthly_price", "active")},
                 after={"name": plan["name"], "employee_limit": plan["employee_limit"], "monthly_price": str(plan["monthly_price"]), "active": True},
             )
+            updated_names.append(item["name"])
             for extra in matches[1:]:
                 removed.append(extra)
         else:
-            plan = {
-                "id": uuid.uuid4().hex,
-                "name": item["name"],
-                "employee_limit": item["employee_limit"],
-                "monthly_price": item["monthly_price"],
-                "features": [],
-                "active": True,
-                "created_at": now,
-                "updated_at": now,
-            }
-            await db.saas_plans.insert_one(dict(plan))
-            await _audit_plan(
-                "PLANO_CRIADO",
-                plan,
-                after={"name": plan["name"], "employee_limit": plan["employee_limit"], "monthly_price": str(plan["monthly_price"])},
-            )
+            plan = await _create_catalog_plan(item, now)
+            created_names.append(item["name"])
         kept_ids.add(plan["id"])
         catalog_plans.append(plan)
 
     legacy = [doc for doc in existing if doc["id"] not in kept_ids and all(doc["id"] != extra["id"] for extra in removed)]
     removed.extend(legacy)
     removed_ids = {doc["id"] for doc in removed}
+    removed_names: list[str] = []
     for doc in removed:
         await db.saas_plans.delete_one({"id": doc["id"]})
+        removed_names.append(doc.get("name", ""))
         await _audit_plan(
             "PLANO_EXCLUIDO",
             doc,
@@ -140,9 +174,4 @@ async def sync_plan_catalog_once() -> None:
                 after={"plan_id": new_plan_id, "motivo": "substituição da tabela de planos"},
             )
 
-    await db.system_state.update_one(
-        {"_id": SYNC_MARKER_ID},
-        {"$set": {"status": "applied", "applied_at": now}},
-        upsert=True,
-    )
-    logger.info("plan catalog applied: %s plans, %s legacy plans removed", len(catalog_plans), len(removed_ids))
+    await _mark_applied(now, created_names, updated_names, removed_names)

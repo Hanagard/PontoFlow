@@ -58,22 +58,11 @@ const money = (value: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 const query = (path: string, term: string) => path + (term ? `${path.includes("?") ? "&" : "?"}q=${encodeURIComponent(term)}` : "");
 const blankCompany = { name: "", cnpj: "", timezone: "America/Belem", admin_name: "", admin_email: "", admin_password: "" };
 const blankPlan = { name: "", employee_limit: "10", monthly_price: "0", features: "", active: true };
-const companyLevels = [
-  { name: "Starter", range: "0–5", description: "Microempresas e operações iniciais." },
-  { name: "Small", range: "6–10", description: "Pequenos negócios em crescimento." },
-  { name: "Basic", range: "11–20", description: "Pequenas empresas com equipes estruturadas." },
-  { name: "Standard", range: "21–35", description: "Empresas com equipes operacionais maiores." },
-  { name: "Professional", range: "36–50", description: "Empresas com departamentos e gestores." },
-  { name: "Business", range: "51–75", description: "Empresas de médio porte." },
-  { name: "Corporate", range: "76–100", description: "Empresas com operações mais complexas." },
-  { name: "Enterprise", range: "101+", description: "Grandes empresas e operações corporativas." },
-];
-
 const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
   overview: { title: "Visão geral", subtitle: "Gestão SaaS · empresas, colaboradores e planos do Ponto Flow" },
   companies: { title: "Empresas", subtitle: "Clientes do Ponto Flow, responsáveis e planos" },
   employees: { title: "Funcionários", subtitle: "Funcionários agrupados por empresa. CPF sempre mascarado." },
-  plans: { title: "Planos", subtitle: "Planos comerciais, limites de equipe e portes empresariais" },
+  plans: { title: "Planos", subtitle: "Planos comerciais, limites de equipe e valores mensais" },
   quotes: { title: "Orçamentos", subtitle: "Pedidos enviados pela página pública do Ponto Flow" },
 };
 
@@ -271,10 +260,6 @@ export default function PainelSaaS() {
           </TabsContent>
 
           <TabsContent value="plans" id="plans" className="mt-4 space-y-6">
-            <section className="space-y-3">
-              <div><h3 className="text-lg font-bold">Níveis de porte empresarial</h3><p className="text-sm text-muted-foreground">Calculados automaticamente pelo número de funcionários ativos. Independentes do plano comercial.</p></div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{companyLevels.map((level) => <Card key={level.name}><CardHeader className="p-4 pb-2"><div className="flex items-center justify-between gap-2"><CardTitle className="text-base">{level.name}</CardTitle><Badge variant="outline">{level.range}</Badge></div></CardHeader><CardContent className="px-4 pb-4 text-xs text-muted-foreground">{level.description}</CardContent></Card>)}</div>
-            </section>
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">Planos comerciais</h3><p className="text-sm text-muted-foreground">Defina limite de ativos, mensalidade e funcionalidades contratadas.</p></div><Button onClick={() => openPlan()}><Plus /> Novo plano</Button></div>
               {plans.isLoading ? <LoadingBlock label="Carregando planos…" /> : plans.isError ? <ErrorBlock label="Não foi possível carregar os planos." /> : !plans.data?.length ? <EmptyBlock label="Nenhum plano comercial definido" hint="Crie planos com os limites e funcionalidades que você oferecerá." /> : (
