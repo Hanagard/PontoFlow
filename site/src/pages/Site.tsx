@@ -25,7 +25,47 @@ const NAV = [
   { href: "#recursos", label: "Recursos" },
   { href: "#como-funciona", label: "Como funciona" },
   { href: "#perfis", label: "Perfis" },
+  { href: "#planos", label: "Planos" },
   { href: "#seguranca", label: "Segurança" },
+];
+
+const PLANOS = [
+  {
+    nome: "Economy MEI",
+    capacidade: "Até 5 colaboradores",
+    texto: "Para microempreendedores individuais e operações pequenas.",
+    mensal: "R$ 100,00",
+    mediaAnual: "R$ 95,00",
+    totalAnual: "R$ 1.140,00",
+    economia: "R$ 60,00",
+  },
+  {
+    nome: "Essencial",
+    capacidade: "Até 10 colaboradores",
+    texto: "Para pequenas empresas com as funções fundamentais do PontoFlow.",
+    mensal: "R$ 149,90",
+    mediaAnual: "R$ 142,41",
+    totalAnual: "R$ 1.708,86",
+    economia: "R$ 89,94",
+  },
+  {
+    nome: "Profissional",
+    capacidade: "Até 30 colaboradores",
+    texto: "Gestão mais ampla, com acompanhamento e relatórios gerenciais.",
+    mensal: "R$ 229,90",
+    mediaAnual: "R$ 218,41",
+    totalAnual: "R$ 2.620,86",
+    economia: "R$ 137,94",
+  },
+  {
+    nome: "Empresarial",
+    capacidade: "Até 50 colaboradores",
+    texto: "Acesso a todas as funcionalidades da plataforma.",
+    mensal: "R$ 349,90",
+    mediaAnual: "R$ 332,41",
+    totalAnual: "R$ 3.988,86",
+    economia: "R$ 209,94",
+  },
 ];
 
 const RECURSOS = [
@@ -303,6 +343,73 @@ export default function Site() {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      {/* Planos e valores */}
+      <section id="planos" className="scroll-mt-16 border-t border-border">
+        <div className="mx-auto w-full max-w-6xl space-y-10 px-4 py-16 sm:px-6 lg:py-20">
+          <div className="max-w-2xl space-y-3">
+            <SectionLabel>Planos e valores</SectionLabel>
+            <h2 className="font-heading text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">Planos para cada tamanho de equipe.</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
+              Planos mensais e anuais. A contratação anual tem 5% de desconto sobre 12 mensalidades, pago antecipadamente.
+            </p>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {PLANOS.map((plano) => (
+              <article key={plano.nome} className="flex flex-col rounded-md border border-border bg-card p-6">
+                <h3 className="font-heading text-xl font-semibold tracking-tight">{plano.nome}</h3>
+                <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{plano.capacidade}</p>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{plano.texto}</p>
+                <div className="mt-5 border-t border-border pt-5">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Mensal</p>
+                  <p className="mt-1 font-heading text-2xl font-semibold tracking-tight text-[#b8431f]">
+                    {plano.mensal} <span className="font-sans text-xs font-medium text-muted-foreground">/ mês</span>
+                  </p>
+                </div>
+                <dl className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Média mensal no anual</dt>
+                    <dd className="font-mono font-semibold tabular-nums">{plano.mediaAnual}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Total anual (-5%)</dt>
+                    <dd className="font-mono font-semibold tabular-nums">{plano.totalAnual}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Economia no anual</dt>
+                    <dd className="font-mono font-semibold tabular-nums text-[#7a7235]">{plano.economia}</dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
+          <div className="grid gap-5 rounded-md bg-[#1b1915] px-7 py-7 text-[#f1ecdf] md:grid-cols-3">
+            <div>
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#e8a48b]">Como funciona o anual</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#f1ecdf]/70">
+                O total anual é pago antecipadamente. A média mensal é só uma referência de comparação, não um parcelamento.
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#e8a48b]">Suporte incluído</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#f1ecdf]/70">
+                A contratação anual de qualquer plano inclui 12 meses de suporte técnico. Novas funcionalidades e integrações são orçadas à parte.
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#e8a48b]">Plano Vitalício</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#f1ecdf]/70">
+                Sob orçamento. A modalidade é negociada caso a caso, com proposta comercial e contrato próprios.
+              </p>
+            </div>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            * Os limites de colaboradores são referências preliminares e devem ser confirmados no contrato. A mensalidade é cobrada mês a
+            mês. O desconto de 5% vale só para a contratação anual antecipada. Implantação, treinamento, personalizações e integrações podem
+            ter orçamento próprio.
+          </p>
         </div>
       </section>
 
