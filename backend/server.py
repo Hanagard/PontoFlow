@@ -19,6 +19,7 @@ if not os.environ.get("CORS_ORIGINS") and os.environ.get("RENDER_EXTERNAL_URL"):
     os.environ["CORS_ORIGINS"] = os.environ["RENDER_EXTERNAL_URL"]
 
 from lib.db import client, db, ensure_indexes
+from lib.plan_catalog import sync_plan_catalog_once
 from routers.auth import router as auth_router
 from routers.users import router as users_router
 from routers.employees import router as employees_router
@@ -37,6 +38,10 @@ from routers.company import router as company_router
 async def lifespan(app: FastAPI):
     await client.admin.command("ping")
     await ensure_indexes()
+    try:
+        await sync_plan_catalog_once()
+    except Exception:
+        logger.exception("plan catalog sync failed; will retry on next startup")
     yield
     client.close()
 
