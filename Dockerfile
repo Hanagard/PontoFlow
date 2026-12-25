@@ -4,6 +4,7 @@ RUN corepack enable && corepack prepare yarn@1.22.22 --activate
 COPY frontend/package.json frontend/yarn.lock ./
 RUN yarn install --frozen-lockfile
 COPY frontend/ ./
+COPY docs/negocio/ /build/docs/negocio/
 RUN yarn build
 
 FROM python:3.12-slim AS app
