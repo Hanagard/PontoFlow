@@ -1,7 +1,7 @@
 // Hand-written mirrors of the Pydantic models in backend/models + routers.
 // Nothing infers across the HTTP boundary — when a Pydantic model changes, change it here too.
 
-export type Role = "super_admin" | "admin" | "gestor" | "funcionario";
+export type Role = "super_admin" | "admin" | "gestor" | "funcionario" | "administrativo" | "comercial";
 export type RecordType = "entrada" | "inicio_intervalo" | "fim_intervalo" | "saida";
 export type AdjustmentStatus = "pendente" | "aprovada" | "rejeitada" | "cancelada";
 export type ScheduleKind = "fixa" | "12x36" | "6x1" | "5x2";

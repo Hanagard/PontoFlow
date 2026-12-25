@@ -29,6 +29,9 @@ class PlanIn(BaseModel):
     max_employees: int | None = Field(default=None, ge=0)
     monthly_price: Decimal = Field(ge=0, le=1000000, max_digits=10, decimal_places=2)
     active: bool = True
+    billing: str = Field(default="mensal", pattern="^(mensal|vitalicio)$")
+    price_on_request: bool = False
+    maintenance_note: str | None = Field(default=None, max_length=300)
 
 
 def _company_out(doc: dict, employees: int, active: int, admins: list[dict]) -> dict:
@@ -142,17 +145,34 @@ def _mask_cpf(cpf: str) -> str:
 
 @router.get("/plans")
 async def list_plans(user: UserContext = Depends(SUPER_ADMIN)):
-    return await db.saas_plans.find({}).sort("min_employees", 1).to_list(500)
+    plans = await db.saas_plans.find({}, {"_id": 0}).to_list(500)
+    for p in plans:
+        p["monthly_price"] = float(p.get("monthly_price") or 0)
+        p.setdefault("billing", "mensal")
+        p.setdefault("price_on_request", False)
+        p.setdefault("maintenance_note", None)
+    plans.sort(key=lambda p: (p.get("billing", "mensal") == "vitalicio", p.get("min_employees", 0), p.get("name", "")))
+    return plans
+
+
+def _plan_changes(payload: PlanIn) -> dict:
+    changes = payload.model_dump()
+    changes["monthly_price"] = float(changes["monthly_price"])
+    if changes["price_on_request"]:
+        changes["monthly_price"] = 0.0
+    note = (changes.get("maintenance_note") or "").strip()
+    changes["maintenance_note"] = note or None
+    return changes
 
 
 @router.post("/plans", status_code=201)
 async def create_plan(payload: PlanIn, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
     if payload.max_employees is not None and payload.max_employees < payload.min_employees:
         raise HTTPException(status_code=400, detail="O limite final deve ser maior que o inicial.")
-    doc = {"id": uuid.uuid4().hex, **payload.model_dump(), "created_at": now_utc(), "updated_at": now_utc()}
+    doc = {"id": uuid.uuid4().hex, **_plan_changes(payload), "created_at": now_utc(), "updated_at": now_utc()}
     await db.saas_plans.insert_one(dict(doc))
-    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="PLANO_CRIADO", resource="saas_plan", resource_id=doc["id"], after={"name": doc["name"], "min_employees": doc["min_employees"], "max_employees": doc["max_employees"], "monthly_price": str(doc["monthly_price"])}, ip=client_ip(request))
-    return {**doc, "monthly_price": float(doc["monthly_price"])}
+    await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="PLANO_CRIADO", resource="saas_plan", resource_id=doc["id"], after={"name": doc["name"], "min_employees": doc["min_employees"], "max_employees": doc["max_employees"], "monthly_price": str(doc["monthly_price"]), "billing": doc["billing"], "price_on_request": doc["price_on_request"], "maintenance_note": doc["maintenance_note"]}, ip=client_ip(request))
+    return doc
 
 
 @router.patch("/plans/{plan_id}")
@@ -162,8 +182,8 @@ async def update_plan(plan_id: str, payload: PlanIn, request: Request, user: Use
     doc = await db.saas_plans.find_one({"id": plan_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Plano não encontrado.")
-    changes = payload.model_dump()
+    changes = _plan_changes(payload)
     changes["updated_at"] = now_utc()
     await db.saas_plans.update_one({"id": plan_id}, {"$set": changes})
     await write_audit(company_id=user.company_id, actor=AuditActor(id=user.id, name=user.name, role=user.role), action="PLANO_ATUALIZADO", resource="saas_plan", resource_id=plan_id, before={k: doc.get(k) for k in changes}, after={**changes, "monthly_price": str(changes["monthly_price"])}, ip=client_ip(request))
-    return {**doc, **changes, "monthly_price": float(changes["monthly_price"])}
+    return {**doc, **changes}

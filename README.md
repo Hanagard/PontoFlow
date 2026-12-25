@@ -66,6 +66,7 @@ cd frontend && yarn lint
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | ambientes, variáveis, build, backup |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | fases entregues e próximas (banco de horas, GPS, escalas, SaaS) |
 | [`memory/SPEC.md`](memory/SPEC.md) | especificação viva do app |
+| [`docs/negocio/README.md`](docs/negocio/README.md) | documentação para comercial e administrativo (planos, propostas, suporte, contratos) |
 
 ## Estrutura
 

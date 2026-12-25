@@ -149,3 +149,55 @@
     @apply font-heading;
     }
 }
+
+/* Impressão do formulário de orçamento: só o documento vai para o papel, em A4. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #orcamento-impressao,
+  #orcamento-impressao * {
+    visibility: visible;
+  }
+  #orcamento-impressao {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #191813;
+    --background: #fff;
+    --foreground: #191813;
+    --card: #fff;
+    --muted: #eee;
+    --muted-foreground: #555;
+    --border: #999;
+    --input: #777;
+    --ring: #b8431f;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #orcamento-impressao .nao-imprimir {
+    display: none !important;
+  }
+  #orcamento-impressao input,
+  #orcamento-impressao textarea,
+  #orcamento-impressao select {
+    color: #191813 !important;
+  }
+  #orcamento-impressao textarea {
+    resize: none;
+  }
+}

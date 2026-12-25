@@ -111,6 +111,14 @@ async def get_current_user(request: Request) -> UserContext:
     )
 
 
+# Equipe interna (administrativo/comercial): vê apenas as áreas internas, nunca dados de clientes.
+PLATFORM_ROLES = ("administrativo", "comercial")
+
+
+def is_platform_role(role: str | None) -> bool:
+    return bool(role) and role in PLATFORM_ROLES
+
+
 def require_roles(*roles: str):
     """Dependency factory: 403 unless the session user's role is in `roles`."""
 

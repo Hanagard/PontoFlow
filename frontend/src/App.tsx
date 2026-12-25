@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { homeFor, useMe } from "@/hooks/useMe";
 import type { Role } from "@/lib/types";
+import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import Ponto from "@/pages/Ponto";
 import Espelho from "@/pages/Espelho";
@@ -17,6 +18,9 @@ import Auditoria from "@/pages/Auditoria";
 import BancoHoras from "@/pages/BancoHoras";
 import Calendario from "@/pages/Calendario";
 import Alertas from "@/pages/Alertas";
+import Equipe from "@/pages/Equipe";
+import AreaComercial from "@/pages/AreaComercial";
+import AreaAdministrativo from "@/pages/AreaAdministrativo";
 
 function FullScreenLoader() {
   return <div className="grid min-h-svh place-items-center bg-background" data-testid="route-loading"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" /><span className="sr-only">Carregando…</span></div>;
@@ -33,16 +37,19 @@ function Protected({ children, allow }: { children: React.ReactNode; allow?: Rol
 function RootRedirect() {
   const { data: me, isLoading, isError } = useMe();
   if (isLoading) return <FullScreenLoader />;
-  if (isError || !me) return <Navigate to="/login" replace />;
+  if (isError || !me) return <Home />;
   return <Navigate to={homeFor(me.role)} replace />;
 }
 
 const MANAGERS: Role[] = ["super_admin", "admin", "gestor"];
 const ADMINS: Role[] = ["super_admin", "admin"];
+const COMERCIAL: Role[] = ["super_admin", "comercial"];
+const ADMINISTRATIVO: Role[] = ["super_admin", "administrativo"];
 
 export default function App() {
   return <><Routes>
     <Route path="/" element={<RootRedirect />} />
+    <Route path="/site" element={<Home />} />
     <Route path="/login" element={<Login />} />
     <Route path="/ponto" element={<Protected allow={["funcionario"]}><Ponto /></Protected>} />
     <Route path="/solicitacoes" element={<Protected allow={["funcionario"]}><Solicitacoes /></Protected>} />
@@ -50,6 +57,9 @@ export default function App() {
     <Route path="/banco-de-horas" element={<Protected><BancoHoras /></Protected>} />
     <Route path="/painel" element={<Protected allow={["admin", "gestor"]}><Painel /></Protected>} />
     <Route path="/saas" element={<Protected allow={["super_admin"]}><PainelSaaS /></Protected>} />
+    <Route path="/equipe" element={<Protected allow={["super_admin"]}><Equipe /></Protected>} />
+    <Route path="/comercial" element={<Protected allow={COMERCIAL}><AreaComercial /></Protected>} />
+    <Route path="/administrativo" element={<Protected allow={ADMINISTRATIVO}><AreaAdministrativo /></Protected>} />
     <Route path="/alertas" element={<Protected allow={MANAGERS}><Alertas /></Protected>} />
     <Route path="/funcionarios" element={<Protected allow={MANAGERS}><Funcionarios /></Protected>} />
     <Route path="/aprovacoes" element={<Protected allow={MANAGERS}><Aprovacoes /></Protected>} />
