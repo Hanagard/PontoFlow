@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/components/States";
 import { LogoMark } from "@/components/Logo";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const DEMO = [
   { label: "Administrador", email: "admin@pontoflow.com.br", testId: "quick-login-admin-btn" },
@@ -60,7 +61,7 @@ export default function Login() {
   return (
     <div className="min-h-svh lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Painel institucional */}
-      <aside className="relative flex flex-col justify-between overflow-hidden bg-[#1b1915] p-8 text-[#f1ecdf] lg:p-12">
+      <aside className="relative flex flex-col justify-between overflow-hidden border-b border-border bg-[#1b1915] p-8 text-[#f1ecdf] lg:border-b-0 lg:p-12">
         <div className="flex items-center gap-2.5">
           <LogoMark className="h-9 w-auto text-[#f1ecdf]" />
           <span className="font-heading text-[21px] leading-none font-semibold tracking-tight">PontoFlow</span>
@@ -95,7 +96,8 @@ export default function Login() {
       </aside>
 
       {/* Formulário */}
-      <main className="flex items-center justify-center bg-background p-6 sm:p-10">
+      <main className="relative flex items-center justify-center bg-background p-6 sm:p-10">
+        <ThemeToggle className="absolute right-4 top-4 text-muted-foreground" />
         <div className="w-full max-w-sm space-y-7">
           <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" data-testid="login-back-site">
             <ArrowLeft className="size-4" aria-hidden="true" /> Conheça o PontoFlow

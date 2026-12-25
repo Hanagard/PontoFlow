@@ -14,6 +14,12 @@
     <meta name="apple-mobile-web-app-title" content="PontoFlow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PontoFlow — Controle de Ponto Eletrônico e Jornada</title>
+    <script>
+      // Aplica o tema salvo antes da primeira pintura para evitar piscar claro.
+      try {
+        if (localStorage.getItem('pontoflow-theme') === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
     <meta
       name="description"
       content="Sistema de controle de ponto eletrônico: registro de entrada, intervalo e saída com horário do servidor, espelho de ponto, jornadas, solicitações de ajuste, relatórios e auditoria."

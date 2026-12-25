@@ -10,6 +10,7 @@ import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "@/components/Logo";
 import ChangePasswordDialog from "@/components/layout/ChangePasswordDialog";
+import ThemeToggle from "@/components/ThemeToggle";
 import type { Alerts, Me } from "@/lib/types";
 
 interface NavItem { to: string; label: string; icon: typeof Clock; badge?: "alerts"; }
@@ -78,6 +79,7 @@ export default function AppShell({ children, title, subtitle }: { children: Reac
           <p className="truncate text-sm font-semibold text-sidebar-foreground" data-testid="sidebar-user-name">{me?.name ?? "—"}</p>
           <p className="text-xs text-sidebar-foreground/55">{me ? ROLE_LABELS[me.role] : ""}</p>
         </div>
+        <ThemeToggle variant="outline" showLabel className="w-full justify-start border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-foreground/[0.06]" />
         <ChangePasswordDialog triggerClassName="w-full justify-start border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-foreground/[0.06]" />
         <Button variant="outline" size="sm" className="w-full justify-start border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-foreground/[0.06]" onClick={logout} data-testid="logout-btn"><LogOut className="size-4" aria-hidden="true" /> Sair</Button>
       </div>
@@ -85,17 +87,21 @@ export default function AppShell({ children, title, subtitle }: { children: Reac
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 py-3 lg:hidden">
         <Brand />
-        <Sheet>
+        <div className="flex items-center gap-1">
+          <ThemeToggle className="text-sidebar-foreground hover:bg-sidebar-foreground/10" />
+          <Sheet>
           <SheetTrigger render={<Button variant="ghost" size="icon" className="relative text-sidebar-foreground hover:bg-sidebar-foreground/10" aria-label="Abrir menu" data-testid="mobile-menu-btn"><Menu className="size-5" aria-hidden="true" />{alertCount > 0 ? <span className="absolute right-1 top-1 size-2 rounded-full bg-[#b8431f]" aria-hidden="true" /> : null}</Button>} />
           <SheetContent side="left" className="w-72 overflow-y-auto border-sidebar-border bg-sidebar p-5">
             <SheetHeader className="p-0"><SheetTitle className="font-heading text-sidebar-foreground">Menu</SheetTitle></SheetHeader>
             <div className="mt-6 space-y-6">
               <NavLinks me={me} alertCount={alertCount} />
+              <ThemeToggle variant="outline" showLabel className="w-full justify-start border-sidebar-border bg-transparent text-sidebar-foreground" />
               <ChangePasswordDialog triggerClassName="w-full justify-start border-sidebar-border bg-transparent text-sidebar-foreground" />
               <Button variant="outline" size="sm" className="w-full justify-start border-sidebar-border bg-transparent text-sidebar-foreground" onClick={logout} data-testid="logout-btn-mobile"><LogOut className="size-4" aria-hidden="true" /> Sair</Button>
             </div>
           </SheetContent>
-        </Sheet>
+          </Sheet>
+        </div>
       </header>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
         <div className="mx-auto w-full max-w-6xl space-y-7">
