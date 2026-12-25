@@ -11,6 +11,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: "Administrador da Empresa",
   gestor: "Gestor",
   funcionario: "Funcionário",
+  administrativo: "Administrativo",
+  comercial: "Comercial",
 };
 
 export const MANAGER_ROLES: Role[] = ["super_admin", "admin", "gestor"];
@@ -20,5 +22,7 @@ export function homeFor(role: Role | undefined): string {
   if (!role) return "/login";
   if (role === "funcionario") return "/ponto";
   if (role === "super_admin") return "/saas";
+  if (role === "administrativo") return "/administrativo";
+  if (role === "comercial") return "/comercial";
   return "/painel";
 }

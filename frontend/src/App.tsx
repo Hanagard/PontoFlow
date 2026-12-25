@@ -24,6 +24,9 @@ import VerificarEmail from "@/pages/VerificarEmail";
 import ConfigurarSuperAdmin from "@/pages/ConfigurarSuperAdmin";
 import CadastroPendente from "@/pages/CadastroPendente";
 import Empresa from "@/pages/Empresa";
+import Equipe from "@/pages/Equipe";
+import AreaComercial from "@/pages/AreaComercial";
+import AreaAdministrativo from "@/pages/AreaAdministrativo";
 
 
 function FullScreenLoader() {
@@ -53,6 +56,8 @@ function RootRedirect() {
 
 const MANAGERS: Role[] = ["super_admin", "admin", "gestor"];
 const ADMINS: Role[] = ["super_admin", "admin"];
+const COMERCIAL: Role[] = ["super_admin", "comercial"];
+const ADMINISTRATIVO: Role[] = ["super_admin", "administrativo"];
 
 export default function App() {
   return (
@@ -79,6 +84,9 @@ export default function App() {
         <Route path="/painel" element={<Protected allow={["admin", "gestor"]}><Painel /></Protected>} />
         <Route path="/empresa" element={<Protected allow={["admin"]}><Empresa /></Protected>} />
         <Route path="/saas" element={<Protected allow={["super_admin"]}><PainelSaaS /></Protected>} />
+        <Route path="/equipe" element={<Protected allow={["super_admin"]}><Equipe /></Protected>} />
+        <Route path="/comercial" element={<Protected allow={COMERCIAL}><AreaComercial /></Protected>} />
+        <Route path="/administrativo" element={<Protected allow={ADMINISTRATIVO}><AreaAdministrativo /></Protected>} />
         <Route path="/alertas" element={<Protected allow={MANAGERS}><Alertas /></Protected>} />
         <Route path="/funcionarios" element={<Protected allow={MANAGERS}><Funcionarios /></Protected>} />
         <Route path="/aprovacoes" element={<Protected allow={MANAGERS}><Aprovacoes /></Protected>} />

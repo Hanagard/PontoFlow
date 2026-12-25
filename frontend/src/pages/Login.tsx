@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { Clock, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { apiPost } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { beginSession } from "@/lib/session";
@@ -97,6 +97,9 @@ export default function Login() {
       {/* Formulário */}
       <main className="flex items-center justify-center bg-background p-6 sm:p-10">
         <div className="w-full max-w-sm space-y-7">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" data-testid="login-back-site">
+            <ArrowLeft className="size-4" aria-hidden="true" /> Conheça o PontoFlow
+          </Link>
           <div className="space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Acesso restrito</p>
             <h1 className="font-heading text-3xl font-semibold tracking-tight">Acessar o sistema</h1>

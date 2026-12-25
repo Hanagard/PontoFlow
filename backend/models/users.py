@@ -7,7 +7,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 from lib.timeutil import now_utc
 
-Role = Literal["super_admin", "admin", "gestor", "funcionario"]
+Role = Literal["super_admin", "admin", "gestor", "funcionario", "administrativo", "comercial"]
 
 
 class UserCreate(BaseModel):

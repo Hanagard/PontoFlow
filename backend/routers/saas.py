@@ -86,6 +86,9 @@ class PlanIn(BaseModel):
     # Read old clients during rollout; commercial plans no longer have employee ranges.
     min_employees: int | None = Field(default=None, ge=0)
     max_employees: int | None = Field(default=None, ge=0)
+    billing: str = Field(default="mensal", pattern="^(mensal|vitalicio)$")
+    price_on_request: bool = False
+    maintenance_note: str | None = Field(default=None, max_length=300)
 
 
 def _requested_employee_limit(payload: PlanIn) -> int | None:
@@ -261,9 +264,12 @@ def _plan_out(doc: dict) -> dict:
         # Transitional aliases for clients that loaded the previous bundle.
         "min_employees": 0,
         "max_employees": employee_limit_for(doc),
-        "monthly_price": float(doc.get("monthly_price", 0)),
+        "monthly_price": 0.0 if doc.get("price_on_request") else float(doc.get("monthly_price", 0)),
         "features": doc.get("features") or [],
         "active": doc.get("active", True),
+        "billing": doc.get("billing", "mensal"),
+        "price_on_request": bool(doc.get("price_on_request", False)),
+        "maintenance_note": doc.get("maintenance_note"),
         "created_at": doc.get("created_at"),
         "updated_at": doc.get("updated_at"),
     }
@@ -272,20 +278,32 @@ def _plan_out(doc: dict) -> dict:
 @router.get("/plans")
 async def list_plans(user: UserContext = Depends(SUPER_ADMIN)):
     docs = await db.saas_plans.find({}).sort("name", 1).to_list(500)
-    return [_plan_out(doc) for doc in docs]
+    plans = [_plan_out(doc) for doc in docs]
+    plans.sort(key=lambda p: (p.get("billing") == "vitalicio", p.get("employee_limit") or 0, p.get("name", "")))
+    return plans
+
+
+def _plan_pricing(payload: PlanIn) -> tuple[float, str, bool, str | None]:
+    price = 0.0 if payload.price_on_request else float(payload.monthly_price)
+    note = (payload.maintenance_note or "").strip() or None
+    return price, payload.billing, payload.price_on_request, note
 
 
 @router.post("/plans", status_code=201)
 async def create_plan(payload: PlanIn, request: Request, user: UserContext = Depends(SUPER_ADMIN)):
     now = now_utc()
     features = list(dict.fromkeys(feature.strip() for feature in payload.features if feature.strip()))
+    price, billing, on_request, maintenance_note = _plan_pricing(payload)
     doc = {
         "id": uuid.uuid4().hex,
         "name": payload.name.strip(),
         "employee_limit": _requested_employee_limit(payload),
-        "monthly_price": float(payload.monthly_price),
+        "monthly_price": price,
         "features": features,
         "active": payload.active,
+        "billing": billing,
+        "price_on_request": on_request,
+        "maintenance_note": maintenance_note,
         "created_at": now,
         "updated_at": now,
     }
@@ -296,7 +314,7 @@ async def create_plan(payload: PlanIn, request: Request, user: UserContext = Dep
         action="PLANO_CRIADO",
         resource="saas_plan",
         resource_id=doc["id"],
-        after={"name": doc["name"], "employee_limit": doc["employee_limit"], "monthly_price": str(doc["monthly_price"]), "features": features},
+        after={"name": doc["name"], "employee_limit": doc["employee_limit"], "monthly_price": str(doc["monthly_price"]), "features": features, "billing": billing, "price_on_request": on_request, "maintenance_note": maintenance_note},
         ip=client_ip(request),
     )
     return _plan_out(doc)
@@ -315,12 +333,16 @@ async def update_plan(plan_id: str, payload: PlanIn, request: Request, user: Use
             if active_count > new_limit:
                 raise HTTPException(status_code=409, detail="O novo limite é menor que a equipe ativa de uma empresa vinculada.")
     features = list(dict.fromkeys(feature.strip() for feature in payload.features if feature.strip()))
+    price, billing, on_request, maintenance_note = _plan_pricing(payload)
     changes = {
         "name": payload.name.strip(),
         "employee_limit": new_limit,
-        "monthly_price": float(payload.monthly_price),
+        "monthly_price": price,
         "features": features,
         "active": payload.active,
+        "billing": billing,
+        "price_on_request": on_request,
+        "maintenance_note": maintenance_note,
         "updated_at": now_utc(),
     }
     await db.saas_plans.update_one({"id": plan_id}, {"$set": changes})

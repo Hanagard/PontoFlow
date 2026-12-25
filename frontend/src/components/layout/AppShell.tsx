@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Clock, LayoutDashboard, Users, CalendarClock, FileCheck2, BarChart3, ShieldCheck, LogOut, Menu, PiggyBank, CalendarDays, BellRing, Building2 } from "lucide-react";
+import { Clock, LayoutDashboard, Users, CalendarClock, FileCheck2, BarChart3, ShieldCheck, LogOut, Menu, PiggyBank, CalendarDays, BellRing, Building2, UserCog, Tags, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetHeader } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +22,15 @@ function navFor(me: Me | undefined): NavItem[] {
     { to: "/banco-de-horas", label: "Banco de Horas", icon: PiggyBank },
     { to: "/solicitacoes", label: "Minhas Solicitações", icon: FileCheck2 },
   ];
-  if (me.role === "super_admin") return [{ to: "/saas", label: "Visão geral", icon: LayoutDashboard }, { to: "/saas#companies", label: "Empresas", icon: Building2 }, { to: "/saas#employees", label: "Funcionários", icon: Users }, { to: "/saas#plans", label: "Planos", icon: FileCheck2 }];
+  if (me.role === "comercial") return [
+    { to: "/comercial", label: "Área comercial", icon: Tags },
+    { to: "/administrativo", label: "Área administrativa", icon: BookOpen },
+  ];
+  if (me.role === "administrativo") return [
+    { to: "/administrativo", label: "Área administrativa", icon: BookOpen },
+    { to: "/comercial", label: "Área comercial", icon: Tags },
+  ];
+  if (me.role === "super_admin") return [{ to: "/saas", label: "Visão geral", icon: LayoutDashboard }, { to: "/saas#companies", label: "Empresas", icon: Building2 }, { to: "/saas#employees", label: "Funcionários", icon: Users }, { to: "/saas#plans", label: "Planos", icon: FileCheck2 }, { to: "/equipe", label: "Equipe", icon: UserCog }, { to: "/comercial", label: "Área comercial", icon: Tags }, { to: "/administrativo", label: "Área administrativa", icon: BookOpen }];
   const items: NavItem[] = [
     { to: "/painel", label: "Painel", icon: LayoutDashboard },
     { to: "/alertas", label: "Alertas", icon: BellRing, badge: "alerts" },
@@ -96,7 +104,7 @@ export default function AppShell({ children, title, subtitle }: { children: Reac
               <h1 className="font-heading text-[28px] leading-tight font-semibold tracking-tight sm:text-[32px]" data-testid="page-title">{title}</h1>
               {subtitle ? <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{subtitle}</p> : null}
             </div>
-            {me ? <Badge variant="outline" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground" data-testid="company-badge">{me.role === "super_admin" ? "Administração Ponto Flow" : me.company_name}</Badge> : null}
+            {me ? <Badge variant="outline" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground" data-testid="company-badge">{me.role === "super_admin" ? "Administração Ponto Flow" : me.role === "administrativo" ? "Equipe administrativa" : me.role === "comercial" ? "Equipe comercial" : me.company_name}</Badge> : null}
           </div>
           {children}
         </div>

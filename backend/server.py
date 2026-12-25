@@ -33,6 +33,9 @@ from routers.hoursbank import router as hoursbank_router
 from routers.alerts import router as alerts_router
 from routers.saas import router as saas_router
 from routers.company import router as company_router
+from routers.equipe import router as equipe_router
+from lib.security import SESSION_COOKIE, _secret, ALGORITHM, is_platform_role
+import jwt
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -88,7 +91,7 @@ async def get_status_checks():
 for feature_router in (
     auth_router, users_router, employees_router, schedules_router, records_router,
     timesheet_router, adjustments_router, dashboard_router, calendar_router,
-    hoursbank_router, alerts_router, saas_router, company_router,
+    hoursbank_router, alerts_router, saas_router, company_router, equipe_router,
 ):
     api_router.include_router(feature_router)
 
@@ -121,6 +124,23 @@ async def security_headers(request: Request, call_next):
     if request.url.path.startswith(("/api/auth", "/api/timesheet", "/api/reports")):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+@app.middleware("http")
+async def restrict_platform_roles(request: Request, call_next):
+    """Bloqueia dados de clientes para a equipe interna (administrativo/comercial)."""
+    path = request.url.path
+    if path.startswith("/api") and not path.startswith("/api/auth"):
+        token = request.cookies.get(SESSION_COOKIE)
+        if token:
+            try:
+                payload = jwt.decode(token, _secret(), algorithms=[ALGORITHM])
+                user = await db.users.find_one({"id": payload.get("sub")}, {"role": 1})
+                if user and is_platform_role(user.get("role")):
+                    return JSONResponse(status_code=403, content={"detail": "Você não tem permissão para esta ação."})
+            except jwt.PyJWTError:
+                pass
+    return await call_next(request)
+
 
 app.include_router(api_router)
 

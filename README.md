@@ -69,6 +69,7 @@ cd frontend && yarn lint
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | fases entregues e próximas (banco de horas, GPS, escalas, SaaS) |
 | [`docs/REP-P_READINESS.md`](docs/REP-P_READINESS.md) | lacunas técnicas e dependências externas antes de declarar conformidade REP-P |
 | [`memory/SPEC.md`](memory/SPEC.md) | especificação viva do app |
+| [`docs/negocio/README.md`](docs/negocio/README.md) | documentação para comercial e administrativo (planos, propostas, suporte, contratos) |
 
 ## Estrutura
 

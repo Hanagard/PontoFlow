@@ -55,6 +55,8 @@ export default defineConfig(() => {
         "react",
         "react-day-picker",
         "react-dom/client",
+        "react-markdown",
+        "remark-gfm",
         "react-is",
         "react-router-dom",
         "recharts-upstream",
@@ -66,6 +68,10 @@ export default defineConfig(() => {
       host: true,
       port: 3000,
       allowedHosts: true,
+      // Docs internos de docs/negocio ficam fora da raiz do frontend e são importados com ?raw.
+      fs: {
+        allow: [path.resolve(__dirname), path.resolve(__dirname, "..")],
+      },
       // Preview probe + /edit-file are cross-origin from the Emergent tab; Vite defaults to localhost-only CORS.
       cors: true,
       // No hmr.clientPort override: Vite infers the WS target from window.location, which

@@ -52,7 +52,7 @@ type Employee = {
   status: string;
   access_role: "admin" | "gestor" | "funcionario";
 };
-type Plan = { id: string; name: string; employee_limit: number | null; monthly_price: number; features: string[]; active: boolean };
+type Plan = { id: string; name: string; employee_limit: number | null; monthly_price: number; features: string[]; active: boolean; billing?: "mensal" | "vitalicio"; price_on_request?: boolean; maintenance_note?: string | null };
 type QuoteRequest = { id: string; company_name: string; contact_name: string; email: string; phone: string; employee_count: number; message: string | null; status: string; created_at: string };
 type Overview = { companies: number; active_companies: number; employees: number; active_employees: number; plans: number };
 
@@ -66,7 +66,7 @@ const addOneYear = (iso: string) => {
 };
 const query = (path: string, term: string) => path + (term ? `${path.includes("?") ? "&" : "?"}q=${encodeURIComponent(term)}` : "");
 const blankCompany = { name: "", cnpj: "", timezone: "America/Belem", admin_name: "", admin_email: "", admin_password: "", plan_started_at: "", plan_expires_at: "" };
-const blankPlan = { name: "", employee_limit: "10", monthly_price: "0", features: "", active: true };
+const blankPlan = { name: "", employee_limit: "10", monthly_price: "0", features: "", active: true, billing: "mensal" as "mensal" | "vitalicio", price_on_request: false, maintenance_note: "" };
 const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
   overview: { title: "Visão geral", subtitle: "Gestão SaaS · empresas, colaboradores e planos do Ponto Flow" },
   companies: { title: "Empresas", subtitle: "Clientes do Ponto Flow, responsáveis e planos" },
@@ -146,9 +146,12 @@ export default function PainelSaaS() {
       const body = {
         name: planForm.name,
         employee_limit: planForm.employee_limit === "" ? null : Number(planForm.employee_limit),
-        monthly_price: Number(planForm.monthly_price),
+        monthly_price: planForm.price_on_request ? 0 : Number(planForm.monthly_price),
         features: planForm.features.split("\n").map((feature) => feature.trim()).filter(Boolean),
         active: planForm.active,
+        billing: planForm.billing,
+        price_on_request: planForm.price_on_request,
+        maintenance_note: planForm.maintenance_note.trim() || null,
       };
       return editingPlan ? apiPatch<Plan>(`/saas/plans/${editingPlan.id}`, body) : apiPost<Plan>("/saas/plans", body);
     },
@@ -176,7 +179,7 @@ export default function PainelSaaS() {
   const openPlan = (plan?: Plan) => {
     setEditingPlan(plan ?? null);
     setPlanForm(plan
-      ? { name: plan.name, employee_limit: plan.employee_limit === null ? "" : String(plan.employee_limit), monthly_price: String(plan.monthly_price), features: plan.features.join("\n"), active: plan.active }
+      ? { name: plan.name, employee_limit: plan.employee_limit === null ? "" : String(plan.employee_limit), monthly_price: String(plan.monthly_price), features: plan.features.join("\n"), active: plan.active, billing: plan.billing ?? "mensal", price_on_request: plan.price_on_request ?? false, maintenance_note: plan.maintenance_note ?? "" }
       : blankPlan);
     setPlanOpen(true);
   };
@@ -273,7 +276,31 @@ export default function PainelSaaS() {
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">Planos comerciais</h3><p className="text-sm text-muted-foreground">Defina limite de ativos, mensalidade e funcionalidades contratadas.</p></div><Button onClick={() => openPlan()}><Plus /> Novo plano</Button></div>
               {plans.isLoading ? <LoadingBlock label="Carregando planos…" /> : plans.isError ? <ErrorBlock label="Não foi possível carregar os planos." /> : !plans.data?.length ? <EmptyBlock label="Nenhum plano comercial definido" hint="Crie planos com os limites e funcionalidades que você oferecerá." /> : (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.data.map((plan) => <Card key={plan.id} className="overflow-hidden"><div className="h-1 bg-[#b8431f]" /><CardHeader className="flex flex-row items-start justify-between"><div><CardTitle>{plan.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">Limite: {plan.employee_limit ?? "sem limite"} funcionários ativos</p></div><Button variant="ghost" size="icon" onClick={() => openPlan(plan)} aria-label={`Editar ${plan.name}`}><Pencil /></Button></CardHeader><CardContent><p className="font-mono text-3xl font-bold">{money(plan.monthly_price)}<span className="ml-1 text-sm font-normal text-muted-foreground">/mês</span></p>{plan.features.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{plan.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}<div className="mt-4 flex justify-between text-xs text-muted-foreground"><span>{plan.active ? "Disponível" : "Arquivado"}</span><span>{(companies.data ?? []).filter((c) => c.plan_id === plan.id).length} empresas</span></div></CardContent></Card>)}</div>
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.data.map((plan) => {
+  const lifetime = plan.billing === "vitalicio";
+  const onRequest = plan.price_on_request || (lifetime && plan.monthly_price === 0);
+  return <Card key={plan.id} className="overflow-hidden">
+<div className="h-1 bg-[#b8431f]" />
+<CardHeader className="flex flex-row items-start justify-between">
+<div>
+<div className="flex flex-wrap items-center gap-2"><CardTitle>{plan.name}</CardTitle>{lifetime ? <Badge variant="secondary">Licença vitalícia</Badge> : null}</div>
+<p className="mt-1 text-sm text-muted-foreground">{lifetime && plan.employee_limit === null ? "Sem limite de funcionários" : `Limite: ${plan.employee_limit ?? "sem limite"} funcionários ativos`}</p>
+</div>
+<Button variant="ghost" size="icon" onClick={() => openPlan(plan)} aria-label={`Editar ${plan.name}`}>
+<Pencil />
+</Button>
+</CardHeader>
+<CardContent>
+{onRequest ? <p className="font-mono text-3xl font-bold">Sob orçamento</p> : <p className="font-mono text-3xl font-bold">{money(plan.monthly_price)}<span className="ml-1 text-sm font-normal text-muted-foreground">{lifetime ? " única" : "/mês"}</span></p>}
+{plan.maintenance_note ? <p className="mt-3 text-xs text-muted-foreground">{plan.maintenance_note}</p> : null}
+{plan.features.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{plan.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
+<div className="mt-4 flex justify-between text-xs text-muted-foreground">
+<span>{plan.active ? "Disponível" : "Arquivado"}</span>
+<span>{(companies.data ?? []).filter((c) => c.plan_id === plan.id).length} empresas</span>
+</div>
+</CardContent>
+</Card>;
+})}</div>
               )}
             </section>
           </TabsContent>
@@ -289,7 +316,7 @@ export default function PainelSaaS() {
 
       <Dialog open={companyOpen} onOpenChange={setCompanyOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>{editingCompany ? "Editar empresa" : "Cadastrar empresa"}</DialogTitle><DialogDescription>{editingCompany ? "Dados da empresa e vigência do plano contratado." : "O cadastro cria o acesso inicial do administrador da empresa."}</DialogDescription></DialogHeader><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="saas-company-name">Razão social / nome</Label><Input id="saas-company-name" value={companyForm.name} onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })} /></div><div className="space-y-1.5"><Label htmlFor="saas-company-cnpj">CNPJ</Label><Input id="saas-company-cnpj" value={companyForm.cnpj} onChange={(e) => setCompanyForm({ ...companyForm, cnpj: e.target.value })} /></div><div className="space-y-1.5"><Label htmlFor="saas-company-timezone">Fuso horário</Label><Input id="saas-company-timezone" value={companyForm.timezone} onChange={(e) => setCompanyForm({ ...companyForm, timezone: e.target.value })} /></div>{editingCompany ? (editingCompany.plan_id ? <><div className="space-y-1.5"><Label htmlFor="saas-company-plan-start">Início do plano</Label><Input id="saas-company-plan-start" type="date" value={companyForm.plan_started_at} onChange={(e) => { const value = e.target.value; setCompanyForm({ ...companyForm, plan_started_at: value, plan_expires_at: value && (!companyForm.plan_expires_at || companyForm.plan_expires_at < value) ? addOneYear(value) : companyForm.plan_expires_at }); }} /></div><div className="space-y-1.5"><Label htmlFor="saas-company-plan-expires">Vencimento do plano</Label><Input id="saas-company-plan-expires" type="date" value={companyForm.plan_expires_at} onChange={(e) => setCompanyForm({ ...companyForm, plan_expires_at: e.target.value })} /></div><p className="text-xs text-muted-foreground sm:col-span-2">Ao escolher o início, o vencimento é preenchido para 1 ano depois. Deixe o vencimento em branco para o plano não vencer.</p></> : <p className="text-xs text-muted-foreground sm:col-span-2">Atribua um plano na lista de empresas para definir a vigência.</p>) : null}{!editingCompany ? <><div className="space-y-1.5"><Label htmlFor="saas-company-admin-name">Responsável</Label><Input id="saas-company-admin-name" value={companyForm.admin_name} onChange={(e) => setCompanyForm({ ...companyForm, admin_name: e.target.value })} /></div><div className="space-y-1.5"><Label htmlFor="saas-company-admin-email">E-mail de acesso</Label><Input id="saas-company-admin-email" type="email" value={companyForm.admin_email} onChange={(e) => setCompanyForm({ ...companyForm, admin_email: e.target.value })} /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="saas-company-admin-password">Senha inicial (mínimo 8 caracteres, letras e números)</Label><Input id="saas-company-admin-password" type="password" minLength={8} value={companyForm.admin_password} onChange={(e) => setCompanyForm({ ...companyForm, admin_password: e.target.value })} /></div></> : null}</div><DialogFooter><Button variant="outline" onClick={() => setCompanyOpen(false)}>Cancelar</Button><Button disabled={companyInvalid || companySave.isPending} onClick={() => companySave.mutate()}>{editingCompany ? "Salvar" : "Criar empresa"}</Button></DialogFooter></DialogContent></Dialog>
 
-      <Dialog open={planOpen} onOpenChange={setPlanOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>{editingPlan ? "Editar plano" : "Criar plano"}</DialogTitle><DialogDescription>O plano comercial define o limite de funcionários ativos, o preço e as funcionalidades; o porte empresarial é calculado separadamente.</DialogDescription></DialogHeader><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-name">Nome do plano</Label><Input id="plan-name" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} placeholder="Essencial" /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-limit">Limite de funcionários ativos (vazio = sem limite)</Label><Input id="plan-limit" type="number" min="1" value={planForm.employee_limit} onChange={(e) => setPlanForm({ ...planForm, employee_limit: e.target.value })} /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-price">Valor mensal (R$)</Label><Input id="plan-price" type="number" min="0" step="0.01" value={planForm.monthly_price} onChange={(e) => setPlanForm({ ...planForm, monthly_price: e.target.value })} /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-features">Funcionalidades (uma por linha)</Label><textarea id="plan-features" className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} /></div><div className="flex items-center gap-2 sm:col-span-2"><input id="plan-active" type="checkbox" checked={planForm.active} onChange={(e) => setPlanForm({ ...planForm, active: e.target.checked })} /><Label htmlFor="plan-active">Plano disponível para novas empresas</Label></div></div><DialogFooter><Button variant="outline" onClick={() => setPlanOpen(false)}>Cancelar</Button><Button disabled={planForm.name.trim().length < 2 || planSave.isPending} onClick={() => planSave.mutate()}>{editingPlan ? "Salvar alterações" : "Criar plano"}</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={planOpen} onOpenChange={setPlanOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>{editingPlan ? "Editar plano" : "Criar plano"}</DialogTitle><DialogDescription>{planForm.billing === "vitalicio" ? "Licença paga uma vez, com ou sem valor definido em orçamento." : "O plano define o limite de funcionários ativos, o preço mensal e as funcionalidades."}</DialogDescription></DialogHeader><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-name">Nome do plano</Label><Input id="plan-name" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} placeholder="Essencial" /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-billing">Cobrança</Label><Select value={planForm.billing} onValueChange={(v) => setPlanForm({ ...planForm, billing: v as "mensal" | "vitalicio", employee_limit: v === "vitalicio" ? "" : planForm.employee_limit })}><SelectTrigger id="plan-billing"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="mensal">Mensal</SelectItem><SelectItem value="vitalicio">Licença vitalícia (pagamento único)</SelectItem></SelectContent></Select></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-limit">Limite de funcionários ativos (vazio = sem limite)</Label><Input id="plan-limit" type="number" min="1" value={planForm.employee_limit} onChange={(e) => setPlanForm({ ...planForm, employee_limit: e.target.value })} /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-price">{planForm.billing === "vitalicio" ? "Valor da licença (R$)" : "Valor mensal (R$)"}</Label><Input id="plan-price" type="number" min="0" step="0.01" disabled={planForm.price_on_request} value={planForm.price_on_request ? "0" : planForm.monthly_price} onChange={(e) => setPlanForm({ ...planForm, monthly_price: e.target.value })} /></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-features">Funcionalidades (uma por linha)</Label><textarea id="plan-features" className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} /></div><div className="flex items-center gap-2 sm:col-span-2"><input id="plan-on-request" type="checkbox" checked={planForm.price_on_request} onChange={(e) => setPlanForm({ ...planForm, price_on_request: e.target.checked, monthly_price: e.target.checked ? "0" : planForm.monthly_price })} /><Label htmlFor="plan-on-request">Preço sob orçamento (proposta caso a caso)</Label></div><div className="space-y-1.5 sm:col-span-2"><Label htmlFor="plan-maintenance">Manutenção anual (observação)</Label><Input id="plan-maintenance" value={planForm.maintenance_note} onChange={(e) => setPlanForm({ ...planForm, maintenance_note: e.target.value })} placeholder="Manutenção anual cobrada à parte, sob orçamento" maxLength={300} /></div><div className="flex items-center gap-2 sm:col-span-2"><input id="plan-active" type="checkbox" checked={planForm.active} onChange={(e) => setPlanForm({ ...planForm, active: e.target.checked })} /><Label htmlFor="plan-active">Plano disponível para novas empresas</Label></div></div><DialogFooter><Button variant="outline" onClick={() => setPlanOpen(false)}>Cancelar</Button><Button disabled={planForm.name.trim().length < 2 || planSave.isPending} onClick={() => planSave.mutate()}>{editingPlan ? "Salvar alterações" : "Criar plano"}</Button></DialogFooter></DialogContent></Dialog>
     </AppShell>
   );
 }
